@@ -655,6 +655,40 @@ export const api = {
     return await res.json();
   },
 
+  // Student Reporting
+  submitReport: async (reportData) => {
+    const res = await fetch(`${API_BASE_URL}/reporting`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(reportData),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to submit student reporting documents');
+    }
+    return await res.json();
+  },
+
+  getReports: async (token) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/reporting`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return [];
+      return await res.json();
+    } catch {
+      return [];
+    }
+  },
+
+  deleteReport: async (id, token) => {
+    const res = await fetch(`${API_BASE_URL}/reporting?id=${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return await res.json();
+  },
+
   // Dashboard Stats
   getDashboardStats: async (token) => {
     const res = await fetch(`${API_BASE_URL}/stats/dashboard`, {

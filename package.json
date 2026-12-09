@@ -9,6 +9,7 @@
     "start": "next start"
   },
   "dependencies": {
+    "browser-image-compression": "^2.0.2",
     "framer-motion": "^11.11.17",
     "lucide-react": "^0.460.0",
     "mongodb": "^7.9.1",
