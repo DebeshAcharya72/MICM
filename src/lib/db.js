@@ -265,6 +265,30 @@ const ReportSchema = new mongoose.Schema({
   created_at: { type: String, default: () => new Date().toISOString() }
 }, { timestamps: true });
 
+const StudentReportSchema = new mongoose.Schema({
+  id: { type: mongoose.Schema.Types.Mixed },
+  name: { type: String, required: true },
+  email: { type: String, required: true },
+  father_name: { type: String, required: true },
+  permanent_address: { type: String, required: true },
+  current_address: { type: String, required: true },
+  registration_number: { type: String, required: true },
+  admission_date: { type: String, required: true },
+  documents: {
+    payment_slips: { type: String, default: '' },
+    '10th_cert': { type: String, default: '' },
+    '10th_marksheet': { type: String, default: '' },
+    '12th_cert': { type: String, default: '' },
+    '12th_marksheet': { type: String, default: '' },
+    grad_cert: { type: String, default: '' },
+    grad_marksheet: { type: String, default: '' },
+    lc: { type: String, default: '' },
+    rank_card: { type: String, default: '' },
+  },
+  status: { type: String, default: 'Pending' },
+  created_at: { type: String, default: () => new Date().toISOString() }
+}, { timestamps: true });
+
 // Export Models (prevent overwrite in dev)
 export const AdminUser = mongoose.models.AdminUser || mongoose.model('AdminUser', AdminUserSchema);
 export const Notice = mongoose.models.Notice || mongoose.model('Notice', NoticeSchema);
@@ -288,6 +312,7 @@ export const Alumni = mongoose.models.Alumni || mongoose.model('Alumni', AlumniS
 export const AlumniRequest = mongoose.models.AlumniRequest || mongoose.model('AlumniRequest', AlumniRequestSchema);
 export const Gallery = mongoose.models.Gallery || mongoose.model('Gallery', GallerySchema);
 export const Report = mongoose.models.Report || mongoose.model('Report', ReportSchema);
+export const StudentReport = mongoose.models.StudentReport || mongoose.model('StudentReport', StudentReportSchema);
 
 // --------------------------------------------------------------------------
 // Helpers
@@ -362,6 +387,7 @@ export const db = {
       case 'alumni_requests': return AlumniRequest;
       case 'gallery': return Gallery;
       case 'reports': return Report;
+      case 'student_reports': return StudentReport;
       default: return null;
     }
   },
@@ -1310,6 +1336,49 @@ export const db = {
     return !!res;
   },
 
+  // Student Reports (student_reports collection)
+  getStudentReports: async () => {
+    await connectToDatabase();
+    const docs = await StudentReport.find().sort({ created_at: -1, id: -1 }).lean();
+    return formatDocs(docs);
+  },
+
+  createStudentReport: async (reportData) => {
+    await connectToDatabase();
+    const id = reportData.id || (await getNextId(StudentReport));
+    const docsObj = reportData.documents || {};
+    const created = await StudentReport.create({
+      id,
+      name: String(reportData.name || '').trim(),
+      email: String(reportData.email || '').trim(),
+      father_name: String(reportData.father_name || '').trim(),
+      permanent_address: String(reportData.permanent_address || '').trim(),
+      current_address: String(reportData.current_address || '').trim(),
+      registration_number: String(reportData.registration_number || '').trim(),
+      admission_date: String(reportData.admission_date || '').trim(),
+      documents: {
+        payment_slips: docsObj.payment_slips || '',
+        '10th_cert': docsObj['10th_cert'] || '',
+        '10th_marksheet': docsObj['10th_marksheet'] || '',
+        '12th_cert': docsObj['12th_cert'] || '',
+        '12th_marksheet': docsObj['12th_marksheet'] || '',
+        grad_cert: docsObj.grad_cert || '',
+        grad_marksheet: docsObj.grad_marksheet || '',
+        lc: docsObj.lc || '',
+        rank_card: docsObj.rank_card || '',
+      },
+      status: reportData.status || 'Pending',
+      created_at: new Date().toISOString(),
+    });
+    return formatDoc(created);
+  },
+
+  deleteStudentReport: async (id) => {
+    await connectToDatabase();
+    const res = await StudentReport.findOneAndDelete(buildIdQuery(id));
+    return !!res;
+  },
+
   // Dashboard Stats
   getDashboardStats: async () => {
     await connectToDatabase();
@@ -1332,7 +1401,8 @@ export const db = {
       alumni_total,
       alumni_requests_total,
       gallery_total,
-      reports_total
+      reports_total,
+      student_reports_total
     ] = await Promise.all([
       Enquiry.countDocuments(),
       Application.countDocuments(),
@@ -1352,7 +1422,8 @@ export const db = {
       Alumni.countDocuments(),
       AlumniRequest.countDocuments(),
       Gallery.countDocuments(),
-      Report.countDocuments()
+      Report.countDocuments(),
+      StudentReport.countDocuments()
     ]);
 
     return {
@@ -1375,6 +1446,7 @@ export const db = {
       alumni_requests_total,
       gallery_total,
       reports_total,
+      student_reports_total,
       server_status: "Online (MongoDB Atlas & Next.js)",
       last_backup: new Date().toLocaleString('en-GB')
     };

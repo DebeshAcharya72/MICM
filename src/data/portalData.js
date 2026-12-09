@@ -30,9 +30,9 @@ export const portalData = {
         image: "/dignitaries/krishan-pal-gurjar.jpg",
       },
       {
-        name: "Shri Murlidhar Mohol",
-        designation: "Minister Of State Cooperation & Civil Aviation",
-        image: "/dignitaries/murlidhar-mohol.jpg",
+        name: "Smt. Minu Shukla Pathak IRS",
+        designation: "Secretary, NCCT",
+        image: "/dignitaries/minu-shukla-pathak.jpg",
       },
     ],
     right: [
@@ -47,8 +47,8 @@ export const portalData = {
         image: "/dignitaries/siddharth-jain.jpg",
       },
       {
-        name: "Dr. P. Kannaiah",
-        designation: "Director, MICM Bhubaneswar",
+        name: "Dr. Sanjib Kumar Hota",
+        designation: "Director (I?C), MICM Bhubaneswar",
         image: "/dignitaries/p-kannaiah.png",
       },
     ],

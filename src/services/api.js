@@ -689,6 +689,44 @@ export const api = {
     return await res.json();
   },
 
+  // Student Reports (Dynamic Student Reporting System)
+  submitStudentReport: async (reportData) => {
+    const res = await fetch(`${API_BASE_URL}/student-reports`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(reportData),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to submit student reporting form');
+    }
+    return await res.json();
+  },
+
+  getStudentReports: async (token) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/student-reports`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return [];
+      return await res.json();
+    } catch {
+      return [];
+    }
+  },
+
+  deleteStudentReport: async (id, token) => {
+    const res = await fetch(`${API_BASE_URL}/student-reports?id=${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to delete student report');
+    }
+    return await res.json();
+  },
+
   // Dashboard Stats
   getDashboardStats: async (token) => {
     const res = await fetch(`${API_BASE_URL}/stats/dashboard`, {

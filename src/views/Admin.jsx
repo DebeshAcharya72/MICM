@@ -39,6 +39,8 @@ import {
   Film,
   Video,
   UploadCloud,
+  FileCheck,
+  Download,
 } from "lucide-react";
 import { api } from "../services/api";
 
@@ -98,6 +100,8 @@ export default function Admin() {
   const [alumni, setAlumni] = useState([]);
   const [alumniRequests, setAlumniRequests] = useState([]);
   const [gallery, setGallery] = useState([]);
+  const [studentReports, setStudentReports] = useState([]);
+  const [selectedStudentReport, setSelectedStudentReport] = useState(null);
 
   // Gallery Modal State
   const [newGalleryModal, setNewGalleryModal] = useState(false);
@@ -280,7 +284,7 @@ export default function Admin() {
 
     setLoading(true);
     try {
-      const [s, a, e, n, g, f, b, tr, an, pl, cn, ql, ps, rec, intern, ev, alm, alReq, gal] = await Promise.allSettled([
+      const [s, a, e, n, g, f, b, tr, an, pl, cn, ql, ps, rec, intern, ev, alm, alReq, gal, stRep] = await Promise.allSettled([
         api.getDashboardStats(authToken),
         api.getApplications(authToken),
         api.getEnquiries(authToken),
@@ -300,6 +304,7 @@ export default function Admin() {
         api.getAlumni(),
         api.getAlumniRequests(authToken),
         api.getGallery(),
+        api.getStudentReports(authToken),
       ]);
 
       if (s.status === "fulfilled" && s.value) setStats(s.value);
@@ -339,6 +344,8 @@ export default function Admin() {
         setAlumniRequests(alReq.value);
       if (gal.status === "fulfilled" && Array.isArray(gal.value))
         setGallery(gal.value);
+      if (stRep.status === "fulfilled" && Array.isArray(stRep.value))
+        setStudentReports(stRep.value);
     } catch (err) {
       console.warn("Could not fetch remote dashboard data:", err);
     } finally {
@@ -961,6 +968,18 @@ export default function Admin() {
     }
   };
 
+  const handleDeleteStudentReport = async (id) => {
+    if (window.confirm("Are you sure you want to delete this student reporting record?")) {
+      try {
+        await api.deleteStudentReport(id, token);
+        if (selectedStudentReport?.id === id) setSelectedStudentReport(null);
+        loadAdminData(token);
+      } catch {
+        setStudentReports(studentReports.filter((r) => r.id !== id));
+      }
+    }
+  };
+
   // Upload Faculty Image via ImgBB
   const handleFacultyImageChange = async (e) => {
     const file = e.target.files?.[0];
@@ -1427,6 +1446,11 @@ export default function Admin() {
                 id: "gallery",
                 label: `Gallery CMS (${gallery.length})`,
                 icon: ImageIcon,
+              },
+              {
+                id: "student_reports",
+                label: `Student Reports (${studentReports.length})`,
+                icon: FileCheck,
               },
               {
                 id: "coop_news",
@@ -3317,6 +3341,92 @@ export default function Admin() {
             </div>
           </div>
         )}
+
+        {/* TAB: STUDENT REPORTS */}
+        {activeTab === "student_reports" && (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold text-sm text-[#0B1B3D]">
+                  Student Reporting &amp; Document Submissions
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Review admitted student personal details and inspect/download all 9 uploaded verification documents.
+                </p>
+              </div>
+              <span className="text-xs font-bold bg-sky-50 text-[#0288D1] border border-sky-200 px-3 py-1 rounded-full self-start sm:self-auto">
+                Total Reports: {studentReports.length}
+              </span>
+            </div>
+
+            <div className="bg-white border border-slate-300 rounded-md shadow-xs overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-100 border-b text-slate-700">
+                    <tr>
+                      <th className="p-3 font-bold">Student Name</th>
+                      <th className="p-3 font-bold">Reg Number</th>
+                      <th className="p-3 font-bold">Date of Admission</th>
+                      <th className="p-3 font-bold">Email</th>
+                      <th className="p-3 font-bold text-center">Status</th>
+                      <th className="p-3 font-bold text-center">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {studentReports.map((rep) => (
+                      <tr key={rep.id} className="hover:bg-slate-50">
+                        <td className="p-3 font-bold text-slate-900">
+                          {rep.name}
+                        </td>
+                        <td className="p-3 font-mono font-semibold text-[#0288D1]">
+                          {rep.registration_number}
+                        </td>
+                        <td className="p-3 text-slate-700 font-medium">
+                          {rep.admission_date}
+                        </td>
+                        <td className="p-3 text-slate-600">
+                          {rep.email}
+                        </td>
+                        <td className="p-3 text-center">
+                          <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px] uppercase">
+                            {rep.status || "Pending"}
+                          </span>
+                        </td>
+                        <td className="p-3">
+                          <div className="flex items-center justify-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedStudentReport(rep)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#0288D1] hover:bg-[#0277bd] text-white rounded text-[11px] font-bold transition-colors"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>View</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteStudentReport(rep.id)}
+                              className="p-1 text-rose-600 hover:bg-rose-50 rounded transition-colors"
+                              title="Delete Report"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {studentReports.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="p-8 text-center text-slate-400">
+                          No student reporting submissions found yet.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
     </div>
 
@@ -5099,6 +5209,164 @@ export default function Admin() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: STUDENT REPORT FULL DETAILS & 9 DOCUMENTS VIEWER */}
+      {selectedStudentReport && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-md max-w-4xl w-full border border-slate-300 shadow-2xl overflow-hidden my-6 max-h-[90vh] flex flex-col">
+            <div className="bg-[#0B1B3D] text-white px-6 py-4 flex justify-between items-center border-b-2 border-[#FFC107]">
+              <div>
+                <h4 className="text-sm font-bold text-[#FFC107]">
+                  Student Reporting Verification: {selectedStudentReport.name}
+                </h4>
+                <div className="text-xs text-slate-300 font-mono mt-0.5">
+                  Reg No: {selectedStudentReport.registration_number} &bull; Admission Date: {selectedStudentReport.admission_date}
+                </div>
+              </div>
+              <button
+                onClick={() => setSelectedStudentReport(null)}
+                className="text-white hover:text-slate-300"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5 text-xs overflow-y-auto flex-1">
+              {/* Personal & Academic Details */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-4 rounded-md border border-slate-200">
+                <div>
+                  <strong className="text-slate-600 block text-[11px] uppercase">Full Name</strong>
+                  <span className="font-bold text-slate-900">{selectedStudentReport.name}</span>
+                </div>
+                <div>
+                  <strong className="text-slate-600 block text-[11px] uppercase">Email ID</strong>
+                  <span className="font-semibold text-[#0288D1]">{selectedStudentReport.email}</span>
+                </div>
+                <div>
+                  <strong className="text-slate-600 block text-[11px] uppercase">Father&apos;s Name</strong>
+                  <span className="font-semibold text-slate-900">{selectedStudentReport.father_name}</span>
+                </div>
+                <div>
+                  <strong className="text-slate-600 block text-[11px] uppercase">Registration Number</strong>
+                  <span className="font-mono font-bold text-slate-900">{selectedStudentReport.registration_number}</span>
+                </div>
+                <div>
+                  <strong className="text-slate-600 block text-[11px] uppercase">Date of Admission</strong>
+                  <span className="font-semibold text-slate-900">{selectedStudentReport.admission_date}</span>
+                </div>
+                <div>
+                  <strong className="text-slate-600 block text-[11px] uppercase">Submitted At</strong>
+                  <span className="text-slate-700">
+                    {selectedStudentReport.created_at
+                      ? new Date(selectedStudentReport.created_at).toLocaleString("en-GB")
+                      : "N/A"}
+                  </span>
+                </div>
+                <div className="sm:col-span-2 border-t pt-2 mt-1">
+                  <strong className="text-slate-600 block text-[11px] uppercase">Permanent Address</strong>
+                  <span className="text-slate-800">{selectedStudentReport.permanent_address}</span>
+                </div>
+                <div className="sm:col-span-2">
+                  <strong className="text-slate-600 block text-[11px] uppercase">Current Address</strong>
+                  <span className="text-slate-800">{selectedStudentReport.current_address}</span>
+                </div>
+              </div>
+
+              {/* 9 Uploaded Documents Grid */}
+              <div>
+                <h5 className="font-bold text-xs uppercase tracking-wider text-[#0B1B3D] mb-3 flex items-center gap-1.5">
+                  <FileCheck className="w-4 h-4 text-[#0288D1]" />
+                  <span>Submitted Verification Documents (9 Records)</span>
+                </h5>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                  {[
+                    { key: "payment_slips", label: "1. Payment Slips" },
+                    { key: "10th_cert", label: "2. 10th Certificate" },
+                    { key: "10th_marksheet", label: "3. 10th Marksheet" },
+                    { key: "12th_cert", label: "4. 12th Certificate" },
+                    { key: "12th_marksheet", label: "5. 12th Marksheet" },
+                    { key: "grad_cert", label: "6. Graduation Certificate" },
+                    { key: "grad_marksheet", label: "7. Graduation Marksheet" },
+                    { key: "lc", label: "8. College Leaving Cert (LC)" },
+                    { key: "rank_card", label: "9. Entrance Exam Rank Card" },
+                  ].map((docItem) => {
+                    const docUrl = selectedStudentReport.documents?.[docItem.key];
+                    return (
+                      <div
+                        key={docItem.key}
+                        className="border border-slate-200 rounded-lg p-3 bg-white shadow-2xs flex flex-col justify-between"
+                      >
+                        <div className="font-bold text-slate-800 text-[11px] mb-2">
+                          {docItem.label}
+                        </div>
+                        {docUrl ? (
+                          <div className="space-y-2">
+                            <a
+                              href={docUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="block h-24 rounded border border-slate-200 overflow-hidden bg-slate-50 hover:opacity-90 transition-opacity"
+                            >
+                              <img
+                                src={docUrl}
+                                alt={docItem.label}
+                                className="w-full h-full object-cover"
+                              />
+                            </a>
+                            <div className="flex items-center justify-between gap-2 pt-1">
+                              <a
+                                href={docUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1 bg-[#0288D1] hover:bg-[#0277bd] text-white rounded text-[10px] font-bold transition-colors"
+                              >
+                                <ExternalLink className="w-3 h-3" />
+                                <span>View</span>
+                              </a>
+                              <a
+                                href={docUrl}
+                                download
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[10px] font-bold transition-colors"
+                              >
+                                <Download className="w-3 h-3" />
+                                <span>Download</span>
+                              </a>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="h-24 rounded border border-dashed border-slate-200 bg-slate-50 flex items-center justify-center text-slate-400 text-[11px]">
+                            Not Uploaded
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-slate-100 px-6 py-3 border-t flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => handleDeleteStudentReport(selectedStudentReport.id)}
+                className="px-4 py-1.5 border border-rose-300 text-rose-700 hover:bg-rose-50 rounded text-xs font-bold"
+              >
+                Delete Record
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedStudentReport(null)}
+                className="bg-[#0288D1] hover:bg-[#0277bd] text-white px-4 py-1.5 rounded text-xs font-bold"
+              >
+                Close Viewer
+              </button>
+            </div>
           </div>
         </div>
       )}
