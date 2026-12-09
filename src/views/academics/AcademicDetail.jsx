@@ -96,7 +96,8 @@ const ACADEMIC_PROGRAMS = {
         notes: "Indoor recreation, newspaper & medical room facilities",
       },
     ],
-    hostelTotalNote: "Total Hostel Charges: ₹19,000 (Year 1 incl. refundable deposit) | ₹17,000 (Year 2)",
+    hostelTotalNote:
+      "Total Hostel Charges: ₹19,000 (Year 1 incl. refundable deposit) | ₹17,000 (Year 2)",
     foodingNote:
       "Hostel mess / fooding is NOT included in the tuition or hostel seat rent above. Fooding is operated on a cooperative no-profit, no-loss basis managed by the student mess committee and is billed strictly as per actual monthly consumption.",
   },
@@ -104,7 +105,8 @@ const ACADEMIC_PROGRAMS = {
     slug: "hdcm",
     code: "HDCM",
     badge: "Professional Diploma Programme",
-    affiliation: "Conducted under National Council for Cooperative Training (NCCT), New Delhi",
+    affiliation:
+      "Conducted under National Council for Cooperative Training (NCCT), New Delhi",
     title: "HDCM — Higher Diploma in Co-operative Management",
     heroImage:
       "https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=1800&q=80",
@@ -142,17 +144,27 @@ const ACADEMIC_PROGRAMS = {
       },
     ],
     courseFees: [
-      { component: "Tuition & Instructional Study Material Fee", amount: "Included" },
-      { component: "Contact Class Boarding & Lodging Provision", amount: "Included" },
+      {
+        component: "Tuition & Instructional Study Material Fee",
+        amount: "Included",
+      },
+      {
+        component: "Contact Class Boarding & Lodging Provision",
+        amount: "Included",
+      },
       { component: "Examination & Certification Fee", amount: "Included" },
-      { component: "Comprehensive Total Course Fee (36 Weeks)", amount: "₹22,500" },
+      {
+        component: "Comprehensive Total Course Fee (36 Weeks)",
+        amount: "₹22,500",
+      },
     ],
     courseFeeTotal: "₹22,500 (All-Inclusive Comprehensive Fee)",
     hostelFees: [
       {
         component: "Contact Session Hostel Seat Rent",
         amount: "Included in ₹22,500",
-        notes: "Campus hostel accommodation during scheduled contact classes & exams",
+        notes:
+          "Campus hostel accommodation during scheduled contact classes & exams",
       },
       {
         component: "Extended / Non-Scheduled Guest Stay (If Opted)",
@@ -246,7 +258,7 @@ export default function AcademicDetail({ slug }) {
             </span>
           </div>
 
-          <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight">
+          <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl text-white font-extrabold tracking-tight">
             {program.title}
           </h1>
           <p className="mt-4 text-sm sm:text-base text-slate-200 max-w-3xl leading-relaxed">
@@ -288,7 +300,9 @@ export default function AcademicDetail({ slug }) {
                 Online Admission Form
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
-                Ready to enroll in the <strong>{program.code}</strong> batch? Complete the official multi-step online admission form and receive an instant confirmation &amp; application tracking ID.
+                Ready to enroll in the <strong>{program.code}</strong> batch?
+                Complete the official multi-step online admission form and
+                receive an instant confirmation &amp; application tracking ID.
               </p>
             </div>
 
@@ -317,7 +331,9 @@ export default function AcademicDetail({ slug }) {
                 Admission Inquiry Form
               </h2>
               <p className="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
-                Have questions about eligibility, OJEE counselling codes, fee installments, or hostel seats? Reach out directly to the MICM Admissions Cell.
+                Have questions about eligibility, OJEE counselling codes, fee
+                installments, or hostel seats? Reach out directly to the MICM
+                Admissions Cell.
               </p>
             </div>
 
@@ -406,7 +422,8 @@ export default function AcademicDetail({ slug }) {
                 {program.syllabusTitle}
               </h2>
               <p className="text-xs text-slate-300 mt-1">
-                {program.syllabusSize} &bull; Complete paper-wise subject list, credit hours, and assessment scheme.
+                {program.syllabusSize} &bull; Complete paper-wise subject list,
+                credit hours, and assessment scheme.
               </p>
             </div>
           </div>
@@ -448,7 +465,9 @@ export default function AcademicDetail({ slug }) {
               <thead className="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200">
                 <tr>
                   <th className="px-6 py-3 font-bold">Fee Component</th>
-                  <th className="px-6 py-3 font-bold text-right">Amount (INR)</th>
+                  <th className="px-6 py-3 font-bold text-right">
+                    Amount (INR)
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -497,9 +516,13 @@ export default function AcademicDetail({ slug }) {
             <table className="w-full text-left text-xs sm:text-sm">
               <thead className="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200">
                 <tr>
-                  <th className="px-6 py-3 font-bold">Hostel Charge Particular</th>
+                  <th className="px-6 py-3 font-bold">
+                    Hostel Charge Particular
+                  </th>
                   <th className="px-6 py-3 font-bold">Remarks / Inclusions</th>
-                  <th className="px-6 py-3 font-bold text-right">Charges (INR)</th>
+                  <th className="px-6 py-3 font-bold text-right">
+                    Charges (INR)
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -546,7 +569,9 @@ export default function AcademicDetail({ slug }) {
               <div className="mt-4 flex items-center gap-2 text-xs font-semibold text-amber-900">
                 <AlertCircle className="w-4 h-4 text-amber-700 shrink-0" />
                 <span>
-                  Monthly mess bills are transparently calculated and displayed by the MICM Hostel Mess Committee based on actual groceries and dining days.
+                  Monthly mess bills are transparently calculated and displayed
+                  by the MICM Hostel Mess Committee based on actual groceries
+                  and dining days.
                 </span>
               </div>
             </div>
