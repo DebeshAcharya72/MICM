@@ -42,9 +42,9 @@ export default function About() {
     { id: "director", label: "Director's Desk" },
     { id: "vision", label: "Vision, Mission and Focus" },
     { id: "structure", label: "Organization Structure" },
-    { id: "centres", label: "Centres at MICM" },
+    // { id: "centres", label: "Centres at MICM" },
     { id: "mandate", label: "Mandate of MICM" },
-    { id: "management", label: "Management Committee" },
+    // { id: "management", label: "Management Committee" },
   ];
 
   const centres = [
@@ -156,41 +156,55 @@ export default function About() {
                 About MICM
               </h2>
               <p>
-                In the historic academic year <strong>1955-56</strong>, a
-                high-level committee appointed by the Government of India
-                recommended the establishment of apex regional institutes to
-                assess and address the training needs of the co-operative
-                sector. It was recommended to set up specialized training
-                institutes to undertake the training of senior personnel in
-                co-operative institutions/departments, conduct fundamental and
-                applied research, and provide consultancy services.
+                The Madhusudan Institute of Co-operative Management (MICM),
+                Bhubaneswar is one of the premier Management Institutes of the
+                state established in the year 1955-56. This is an unit of
+                National Council for Co-operative Training (NCCT), New Delhi,
+                being promoted by the Ministry of Co-operation, Government of
+                India. The basic objective of the Institute is to develop human
+                resources for efficient management of various co-operative
+                institutions/ organizations functioning in the State, through
+                various management training programmes.
               </p>
               <p>
-                Named after the legendary statesman and pioneer of Odisha’s
-                industrial, constitutional, and cooperative movement,{" "}
-                <strong>Utkal Gourav Madhusudan Das</strong>, the institute was
-                established as a premier seat of cooperative management
-                education. Functioning as an apex unit of the{" "}
-                <strong>
-                  National Council for Cooperative Training (NCCT), New Delhi
-                </strong>
-                , promoted by the{" "}
-                <strong>Ministry of Co-operation, Government of India</strong>,
-                the institute caters to the training needs of senior and
-                middle-level cooperative functionaries and management scholars
-                across Odisha and Eastern India.
+                The Institute is having the privilege to be located at the heart
+                of the city in Unit-8, Bhubaneswar. It is functioning in its own
+                building extending to an area of 3.4 acres of land. The present
+                administrative and training block is a two storied one. Besides,
+                it possesses a well-furnished hostel accommodating 150 boarders.
+                Most of the programmes conducted at this institute are
+                residential.
               </p>
               <p>
-                The institute's post-graduate 2-year full-time{" "}
-                <strong>MBA programme</strong> is approved by the{" "}
-                <strong>
-                  All India Council for Technical Education (AICTE), New Delhi
-                </strong>{" "}
-                and affiliated to the prestigious{" "}
-                <strong>
-                  Biju Patnaik University of Technology (BPUT), Rourkela
-                </strong>
-                .
+                The Institute organizes training Programs of short/medium/long
+                term duration for the officials of the Registrar for
+                Cooperatives Societies, for Directorate of Cooperative Audit,
+                Department for Co-operation Govt Odisha. The Institute acts as a
+                nodal agency for “PradhanMantri Fasal Bima Yojana programmes”
+                organized all over the state, for the Directorate of Agriculture
+                and Farmers Empowerment, Govt of Odisha. Institute conducts
+                Induction Training, MDPs, Refreshers courses and Capacity
+                Development Program for the officials of Directorate of Textiles
+                & Handlooms and Weavers of Co-operatives respectively.
+              </p>
+              <p>
+                Apart from the above, need -based training programmes are
+                organized for the welfare of farmers/Women /youth on request of
+                various ministries/departments of Central/State Governments like
+                NABARD, WDRA, APMC, SEBI, Fishery, Handicraft, Forest, Labour
+                etc.
+              </p>
+              <p>
+                In every Academic year Diploma/Certificates Programmes are run
+                for the officials of the Indian Navy, Army and Air force on
+                demand of Directorate General Resettlement (DGR), Ministry of
+                Defence, Govt. of India.
+              </p>
+              <p>
+                Above all, this Institute running 2 years Full time AICTE
+                approved MBA programme since 1998, in affiliation to Biju
+                Patnaik University of Technology, recognized by Department of
+                Higher Education Odisha.
               </p>
             </div>
 
@@ -238,7 +252,7 @@ export default function About() {
               className="border border-slate-300 rounded p-5 sm:p-6 bg-white shadow-2xs space-y-4"
             >
               <h2 className="font-bold text-slate-900 text-sm border-b border-slate-200 pb-2">
-                Director's Message
+                Director(I/C)'s Message
               </h2>
               <div className="text-xs sm:text-[13px] text-slate-800 leading-relaxed space-y-3">
                 <p>
@@ -252,18 +266,14 @@ export default function About() {
                   services.
                 </p>
                 <p>
-                  Under the visionary guidance of the{" "}
-                  <strong>Ministry of Cooperation, Government of India</strong>,
-                  the cooperative sector is witnessing unprecedented growth,
-                  transformation, and national significance. The dynamic
-                  leadership of{" "}
-                  <strong>
-                    Hon'ble Union Home Minister & Minister of Cooperation, Shri
-                    Amit Shah ji
-                  </strong>
-                  , has infused new energy into the cooperative movement by
-                  promoting transparency, modernization, digital empowerment,
-                  and democratic strengthening of cooperative institutions. His
+                  Under the visionary guidance of the Ministry of Cooperation,
+                  Government of India, the cooperative sector is witnessing
+                  unprecedented growth, transformation, and national
+                  significance. The dynamic leadership of Hon'ble Union Home
+                  Minister & Minister of Cooperation, Shri Amit Shah ji, has
+                  infused new energy into the cooperative movement by promoting
+                  transparency, modernization, digital empowerment, and
+                  democratic strengthening of cooperative institutions. His
                   strategic initiatives have paved the way for a more robust,
                   people-centric, and future-ready cooperative landscape in the
                   country.
@@ -291,9 +301,10 @@ export default function About() {
                   functionaries, and stakeholders to engage with MICM and join
                   us in contributing to a vibrant, responsible, and
                   transformative cooperative sector that plays a vital role in
-                  nation-building—echoing the national vision of{" "}
-                  <strong>"Sahakar Se Samriddhi."</strong>
+                  nation-building—echoing the national vision of "Sahakar Se
+                  Samriddhi."
                 </p>
+
                 <div className="mt-6 pt-4 border-t border-slate-200">
                   <p className="font-bold text-slate-900 text-sm">
                     {instituteData.director.name}
@@ -380,7 +391,7 @@ export default function About() {
             {/* ========================================================
                 SECTION: CENTRES AT MICM
             ======================================================== */}
-            <div
+            {/* <div
               id="centres"
               className="border border-slate-300 rounded p-5 sm:p-6 bg-white shadow-2xs space-y-5"
             >
@@ -420,7 +431,7 @@ export default function About() {
                   );
                 })}
               </div>
-            </div>
+            </div> */}
 
             {/* ========================================================
                 SECTION: MANDATE OF MICM
@@ -491,7 +502,7 @@ export default function About() {
             {/* ========================================================
                 SECTION: MANAGEMENT COMMITTEE
             ======================================================== */}
-            <div
+            {/* <div
               id="management"
               className="border border-slate-300 rounded p-5 sm:p-6 bg-white shadow-2xs space-y-4"
             >
@@ -582,7 +593,7 @@ export default function About() {
                   </table>
                 </div>
               </div>
-            </div>
+            </div> */}
           </div>
         </div>
       </div>

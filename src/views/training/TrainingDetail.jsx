@@ -20,6 +20,7 @@ import {
   Building2,
   Compass,
   PhoneCall,
+  Download, // <-- Added for DGR PDFs
 } from "lucide-react";
 
 const TRAINING_PROGRAMS = {
@@ -395,6 +396,96 @@ export default function TrainingDetail({ slug }) {
           </div>
         </div>
       </section>
+
+      {/* ======================================================== 
+          2.5 DGR SPECIFIC COURSES (Only shows for DGR)
+      ======================================================== */}
+      {cleanSlug === "dgr" && (
+        <section className="py-16 bg-white border-b border-slate-200">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="text-center max-w-2xl mx-auto mb-10">
+              <span className="text-xs font-bold uppercase tracking-widest text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full">
+                Directorate General Resettlement (DGR) Courses
+              </span>
+              <h2 className="font-serif text-2xl sm:text-3xl font-extrabold text-[#0B1B3D] mt-3">
+                Approved DGR Certificate Programmes
+              </h2>
+              <p className="text-sm text-slate-600 mt-2">
+                Download the official syllabi for the specialized resettlement
+                courses conducted at MICM Bhubaneswar.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Course 1 */}
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-5 bg-slate-50 border border-slate-200 rounded-lg hover:shadow-md transition-shadow gap-4">
+                <div className="font-bold text-sm text-[#0B1B3D]">
+                  Certificate Course in Small Business / Rural Entrepreneurship
+                </div>
+                <a
+                  href="https://www.micm.ac.in/wp-content/uploads/2025/06/MC.pdf"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 bg-[#0288D1] hover:bg-[#0277bd] text-white rounded font-bold text-xs shadow-sm transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>View PDF</span>
+                </a>
+              </div>
+
+              {/* Course 2 */}
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-5 bg-slate-50 border border-slate-200 rounded-lg hover:shadow-md transition-shadow gap-4">
+                <div className="font-bold text-sm text-[#0B1B3D]">
+                  Certificate Course in Retail Management Through
+                  Entrepreneurship Model
+                </div>
+                <a
+                  href="https://www.micm.ac.in/wp-content/uploads/2024/01/Retail-Mangement-syllabus.pdf"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 bg-[#0288D1] hover:bg-[#0277bd] text-white rounded font-bold text-xs shadow-sm transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>View PDF</span>
+                </a>
+              </div>
+
+              {/* Course 3 */}
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-5 bg-slate-50 border border-slate-200 rounded-lg hover:shadow-md transition-shadow gap-4">
+                <div className="font-bold text-sm text-[#0B1B3D]">
+                  Certificate Course in Resettlement 'O' Level
+                </div>
+                <a
+                  href="https://www.micm.ac.in/wp-content/uploads/2024/01/Certificate-Course-in-Resettlement-%E2%80%98O-Level.pdf"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 bg-[#0288D1] hover:bg-[#0277bd] text-white rounded font-bold text-xs shadow-sm transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>View PDF</span>
+                </a>
+              </div>
+
+              {/* Course 4 */}
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-5 bg-slate-50 border border-slate-200 rounded-lg hover:shadow-md transition-shadow gap-4">
+                <div className="font-bold text-sm text-[#0B1B3D]">
+                  Certificate Course in Computer Applications and Accounting
+                  Management
+                </div>
+                <a
+                  href="https://www.micm.ac.in/wp-content/uploads/2024/01/COMPUTER-APPLICATION-AND-ACCOUNTING-MAGEMENT-1.pdf"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 bg-[#0288D1] hover:bg-[#0277bd] text-white rounded font-bold text-xs shadow-sm transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>View PDF</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* ========================================================
           3. TARGET AUDIENCE

@@ -101,7 +101,7 @@ export default function PortalFooter() {
           <p className="text-slate-400">
             Built & Managed by{" "}
             <a
-              href="https://www.flashotech.com/" // Replace with the actual URL if different
+              href="https://www.flashotech.in/" // Replace with the actual URL if different
               target="_blank"
               rel="noopener noreferrer"
               className="text-[#FFC107] hover:text-amber-300 font-semibold hover:underline transition-colors notranslate"
