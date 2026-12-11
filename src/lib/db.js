@@ -92,6 +92,20 @@ const FacultySchema = new mongoose.Schema({
   email: { type: String, default: 'micmbbs@gmail.com' },
   phone: { type: String, default: '+91 674 2562826' },
   image_url: { type: String, default: null },
+  bio_overview: { type: String, default: '' },
+  badge_role: { type: String, default: 'Post-Graduate & Executive Mentorship' },
+  badge_affiliation: { type: String, default: 'National Council for Cooperative Training (NCCT)' },
+  office_location: { type: String, default: 'Academic Block, MICM Campus, Unit-VIII, Bhubaneswar - 751012' },
+  qualification_desc: { type: String, default: '' },
+  expertise_desc: { type: String, default: '' },
+  portfolio: [
+    {
+      title: { type: String },
+      description: { type: String }
+    }
+  ],
+  research_publications: { type: [String], default: [] },
+  achievements: { type: [String], default: [] },
   order_seq: { type: Number, default: 9 },
   created_at: { type: String, default: () => new Date().toISOString() },
   updated_at: { type: String }
@@ -680,6 +694,21 @@ export const db = {
     await connectToDatabase();
     const id = fac.id || (await getNextId(Faculty));
     const autoSlug = fac.slug || (fac.name ? fac.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') : `faculty-${id}`);
+    const normalizeList = (val) => {
+      if (Array.isArray(val)) return val.map((item) => String(item).trim()).filter(Boolean);
+      if (typeof val === 'string') return val.split('\n').map((item) => item.trim()).filter(Boolean);
+      return [];
+    };
+    const normalizePortfolio = (val) => {
+      if (!Array.isArray(val)) return [];
+      return val
+        .slice(0, 4)
+        .map((item) => ({
+          title: String(item?.title || '').trim(),
+          description: String(item?.description || '').trim()
+        }))
+        .filter((item) => item.title || item.description);
+    };
     const created = await Faculty.create({
       id,
       slug: autoSlug,
@@ -691,6 +720,15 @@ export const db = {
       email: fac.email || 'micmbbs@gmail.com',
       phone: fac.phone || '+91 674 2562826',
       image_url: fac.image_url || null,
+      bio_overview: fac.bio_overview ?? fac.bio ?? '',
+      badge_role: fac.badge_role || 'Post-Graduate & Executive Mentorship',
+      badge_affiliation: fac.badge_affiliation || 'National Council for Cooperative Training (NCCT)',
+      office_location: fac.office_location || 'Academic Block, MICM Campus, Unit-VIII, Bhubaneswar - 751012',
+      qualification_desc: fac.qualification_desc || '',
+      expertise_desc: fac.expertise_desc || '',
+      portfolio: normalizePortfolio(fac.portfolio),
+      research_publications: normalizeList(fac.research_publications),
+      achievements: normalizeList(fac.achievements),
       order_seq: fac.order_seq !== undefined ? Number(fac.order_seq) : 9,
       created_at: new Date().toISOString()
     });
@@ -700,8 +738,32 @@ export const db = {
   updateFaculty: async (id, facUpdates) => {
     await connectToDatabase();
     const autoSlug = facUpdates.slug || (facUpdates.name ? facUpdates.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') : undefined);
+    const normalizeList = (val) => {
+      if (Array.isArray(val)) return val.map((item) => String(item).trim()).filter(Boolean);
+      if (typeof val === 'string') return val.split('\n').map((item) => item.trim()).filter(Boolean);
+      return [];
+    };
+    const normalizePortfolio = (val) => {
+      if (!Array.isArray(val)) return [];
+      return val
+        .slice(0, 4)
+        .map((item) => ({
+          title: String(item?.title || '').trim(),
+          description: String(item?.description || '').trim()
+        }))
+        .filter((item) => item.title || item.description);
+    };
     const updates = { ...facUpdates, updated_at: new Date().toISOString() };
     if (autoSlug) updates.slug = autoSlug;
+    if (facUpdates.research_publications !== undefined) {
+      updates.research_publications = normalizeList(facUpdates.research_publications);
+    }
+    if (facUpdates.achievements !== undefined) {
+      updates.achievements = normalizeList(facUpdates.achievements);
+    }
+    if (facUpdates.portfolio !== undefined) {
+      updates.portfolio = normalizePortfolio(facUpdates.portfolio);
+    }
     const updated = await Faculty.findOneAndUpdate(
       buildIdQuery(id),
       updates,

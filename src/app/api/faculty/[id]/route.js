@@ -25,7 +25,21 @@ export async function PUT(request, { params }) {
   const { id } = params;
   try {
     const body = await request.json();
-    const updated = await db.updateFaculty(id, body);
+    const updates = { ...body };
+    if (body.bio_overview !== undefined) updates.bio_overview = body.bio_overview;
+    if (body.badge_role !== undefined) updates.badge_role = body.badge_role;
+    if (body.badge_affiliation !== undefined) updates.badge_affiliation = body.badge_affiliation;
+    if (body.office_location !== undefined) updates.office_location = body.office_location;
+    if (body.qualification_desc !== undefined) updates.qualification_desc = body.qualification_desc;
+    if (body.expertise_desc !== undefined) updates.expertise_desc = body.expertise_desc;
+    if (body.portfolio !== undefined) updates.portfolio = body.portfolio;
+    if (body.research_publications !== undefined) {
+      updates.research_publications = body.research_publications;
+    }
+    if (body.achievements !== undefined) {
+      updates.achievements = body.achievements;
+    }
+    const updated = await db.updateFaculty(id, updates);
     if (!updated) {
       return NextResponse.json({ detail: "Faculty member not found" }, { status: 404 });
     }

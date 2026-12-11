@@ -245,19 +245,30 @@ export default function Admin() {
     url: "",
   });
 
-  // Faculty Modal & Image State
-  const [newFacultyModal, setNewFacultyModal] = useState(false);
-  const [editingFacultyId, setEditingFacultyId] = useState(null);
-  const [newFacultyData, setNewFacultyData] = useState({
+  const emptyFacultyForm = {
     name: "",
     designation: "",
     department: "Management Studies",
     qualifications: "",
+    qualification_desc: "",
     expertise: "",
+    expertise_desc: "",
     email: "micmbbs@gmail.com",
     phone: "+91 674 2562826",
+    office_location: "Academic Block, MICM Campus, Unit-VIII, Bhubaneswar - 751012",
     image_url: "",
-  });
+    bio_overview: "",
+    badge_role: "Post-Graduate & Executive Mentorship",
+    badge_affiliation: "National Council for Cooperative Training (NCCT)",
+    portfolio: [],
+    research_publications: "",
+    achievements: "",
+  };
+
+  // Faculty Modal & Image State
+  const [newFacultyModal, setNewFacultyModal] = useState(false);
+  const [editingFacultyId, setEditingFacultyId] = useState(null);
+  const [newFacultyData, setNewFacultyData] = useState(emptyFacultyForm);
   const [facultyImagePreview, setFacultyImagePreview] = useState("");
   const [facultyUploading, setFacultyUploading] = useState(false);
   const [facultyUploadError, setFacultyUploadError] = useState("");
@@ -1007,43 +1018,107 @@ export default function Admin() {
 
   // Edit Faculty
   const handleEditFacultyClick = (facultyMember) => {
+    const toTextarea = (val) => {
+      if (Array.isArray(val)) return val.join("\n");
+      if (typeof val === "string") return val;
+      return "";
+    };
+
     setEditingFacultyId(facultyMember.id);
     setNewFacultyData({
       name: facultyMember.name || "",
       designation: facultyMember.designation || "",
       department: facultyMember.department || "Management Studies",
       qualifications: facultyMember.qualifications || "",
+      qualification_desc: facultyMember.qualification_desc || "",
       expertise: facultyMember.expertise || "",
+      expertise_desc: facultyMember.expertise_desc || "",
       email: facultyMember.email || "micmbbs@gmail.com",
       phone: facultyMember.phone || "+91 674 2562826",
+      office_location:
+        facultyMember.office_location ||
+        "Academic Block, MICM Campus, Unit-VIII, Bhubaneswar - 751012",
       image_url: facultyMember.image_url || "",
+      bio_overview: facultyMember.bio_overview || facultyMember.bio || "",
+      badge_role:
+        facultyMember.badge_role || "Post-Graduate & Executive Mentorship",
+      badge_affiliation:
+        facultyMember.badge_affiliation ||
+        "National Council for Cooperative Training (NCCT)",
+      portfolio: Array.isArray(facultyMember.portfolio)
+        ? facultyMember.portfolio.slice(0, 4).map((card) => ({
+            title: card?.title || "",
+            description: card?.description || "",
+          }))
+        : [],
+      research_publications: toTextarea(facultyMember.research_publications),
+      achievements: toTextarea(facultyMember.achievements),
     });
     setFacultyImagePreview(facultyMember.image_url || "");
     setFacultyUploadError("");
     setNewFacultyModal(true);
   };
 
+  // Portfolio card helpers (max 4 cards)
+  const handleAddPortfolioCard = () => {
+    setNewFacultyData((prev) => {
+      if ((prev.portfolio || []).length >= 4) return prev;
+      return {
+        ...prev,
+        portfolio: [...(prev.portfolio || []), { title: "", description: "" }],
+      };
+    });
+  };
+
+  const handleUpdatePortfolioCard = (index, field, value) => {
+    setNewFacultyData((prev) => ({
+      ...prev,
+      portfolio: (prev.portfolio || []).map((card, idx) =>
+        idx === index ? { ...card, [field]: value } : card
+      ),
+    }));
+  };
+
+  const handleRemovePortfolioCard = (index) => {
+    setNewFacultyData((prev) => ({
+      ...prev,
+      portfolio: (prev.portfolio || []).filter((_, idx) => idx !== index),
+    }));
+  };
+
   // Add / Update Faculty
   const handleSaveFaculty = async (e) => {
     e.preventDefault();
     try {
+      const toList = (val) => {
+        if (Array.isArray(val)) return val.map((s) => String(s).trim()).filter(Boolean);
+        if (typeof val === "string") return val.split("\n").map((s) => s.trim()).filter(Boolean);
+        return [];
+      };
+
+      const sanitizedPortfolio = (newFacultyData.portfolio || [])
+        .slice(0, 4)
+        .map((card) => ({
+          title: String(card?.title || "").trim(),
+          description: String(card?.description || "").trim(),
+        }))
+        .filter((card) => card.title || card.description);
+
+      const payload = {
+        ...newFacultyData,
+        portfolio: sanitizedPortfolio,
+        research_publications: toList(newFacultyData.research_publications),
+        achievements: toList(newFacultyData.achievements),
+      };
+
       if (editingFacultyId) {
-        await api.updateFaculty(editingFacultyId, newFacultyData, token);
+        await api.updateFaculty(editingFacultyId, payload, token);
       } else {
-        await api.createFaculty(newFacultyData, token);
+        await api.createFaculty(payload, token);
       }
       setEditingFacultyId(null);
       setNewFacultyModal(false);
-      setNewFacultyData({
-        name: "",
-        designation: "",
-        department: "Management Studies",
-        qualifications: "",
-        expertise: "",
-        email: "micmbbs@gmail.com",
-        phone: "+91 674 2562826",
-        image_url: "",
-      });
+      setNewFacultyData(emptyFacultyForm);
       setFacultyImagePreview("");
       setFacultyUploadError("");
       loadAdminData(token);
@@ -2070,16 +2145,7 @@ export default function Admin() {
               <button
                 onClick={() => {
                   setEditingFacultyId(null);
-                  setNewFacultyData({
-                    name: "",
-                    designation: "",
-                    department: "Management Studies",
-                    qualifications: "",
-                    expertise: "",
-                    email: "micmbbs@gmail.com",
-                    phone: "+91 674 2562826",
-                    image_url: "",
-                  });
+                  setNewFacultyData(emptyFacultyForm);
                   setFacultyImagePreview("");
                   setFacultyUploadError("");
                   setNewFacultyModal(true);
@@ -3653,8 +3719,8 @@ export default function Admin() {
       {/* MODAL: ADD / EDIT FACULTY (WITH IMGBB PHOTO UPLOAD) */}
       {newFacultyModal && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-md max-w-lg w-full border border-slate-300 shadow-2xl overflow-hidden my-6">
-            <div className="bg-[#0288D1] text-white px-6 py-3 font-bold text-sm flex justify-between items-center">
+          <div className="bg-white rounded-md max-w-2xl w-full border border-slate-300 shadow-2xl overflow-hidden my-6 max-h-[90vh] flex flex-col">
+            <div className="bg-[#0288D1] text-white px-6 py-3 font-bold text-sm flex justify-between items-center shrink-0">
               <span className="flex items-center gap-2">
                 <Users className="w-4 h-4" />
                 <span>
@@ -3675,7 +3741,7 @@ export default function Admin() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveFaculty} className="p-6 space-y-4 text-xs">
+            <form onSubmit={handleSaveFaculty} className="p-6 space-y-4 text-xs overflow-y-auto flex-1">
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
                   Faculty Photo (ImgBB API Hosting)
@@ -3798,40 +3864,277 @@ export default function Admin() {
                 </div>
               </div>
 
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Contact Phone
+                  </label>
+                  <input
+                    type="text"
+                    value={newFacultyData.phone}
+                    onChange={(e) =>
+                      setNewFacultyData({
+                        ...newFacultyData,
+                        phone: e.target.value,
+                      })
+                    }
+                    placeholder="+91 674 2562826"
+                    className="w-full p-2 border border-slate-300 rounded outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Office Location
+                  </label>
+                  <input
+                    type="text"
+                    value={newFacultyData.office_location}
+                    onChange={(e) =>
+                      setNewFacultyData({
+                        ...newFacultyData,
+                        office_location: e.target.value,
+                      })
+                    }
+                    placeholder="Academic Block, MICM Campus, Unit-VIII, Bhubaneswar - 751012"
+                    className="w-full p-2 border border-slate-300 rounded outline-none"
+                  />
+                </div>
+              </div>
+
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
-                  Qualifications *
+                  Bio Overview (Top Biography Paragraph)
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={newFacultyData.qualifications}
+                <textarea
+                  rows={4}
+                  value={newFacultyData.bio_overview}
                   onChange={(e) =>
                     setNewFacultyData({
                       ...newFacultyData,
-                      qualifications: e.target.value,
+                      bio_overview: e.target.value,
                     })
                   }
-                  placeholder="e.g. Ph.D. in Management, MBA (Finance), UGC-NET"
-                  className="w-full p-2 border border-slate-300 rounded outline-none"
+                  placeholder="Enter full faculty biography and academic overview..."
+                  className="w-full p-2 border border-slate-300 rounded outline-none focus:ring-1 focus:ring-[#0288D1]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Badge Role
+                  </label>
+                  <input
+                    type="text"
+                    value={newFacultyData.badge_role}
+                    onChange={(e) =>
+                      setNewFacultyData({
+                        ...newFacultyData,
+                        badge_role: e.target.value,
+                      })
+                    }
+                    placeholder="Post-Graduate & Executive Mentorship"
+                    className="w-full p-2 border border-slate-300 rounded outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Badge Affiliation
+                  </label>
+                  <input
+                    type="text"
+                    value={newFacultyData.badge_affiliation}
+                    onChange={(e) =>
+                      setNewFacultyData({
+                        ...newFacultyData,
+                        badge_affiliation: e.target.value,
+                      })
+                    }
+                    placeholder="National Council for Cooperative Training (NCCT)"
+                    className="w-full p-2 border border-slate-300 rounded outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Qualifications *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newFacultyData.qualifications}
+                    onChange={(e) =>
+                      setNewFacultyData({
+                        ...newFacultyData,
+                        qualifications: e.target.value,
+                      })
+                    }
+                    placeholder="e.g. Ph.D., MBA, M.Com"
+                    className="w-full p-2 border border-slate-300 rounded outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Areas of Specialization &amp; Expertise
+                  </label>
+                  <input
+                    type="text"
+                    value={newFacultyData.expertise}
+                    onChange={(e) =>
+                      setNewFacultyData({
+                        ...newFacultyData,
+                        expertise: e.target.value,
+                      })
+                    }
+                    placeholder="e.g. Cooperative Banking, Strategic Governance"
+                    className="w-full p-2 border border-slate-300 rounded outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Qualification Description
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={newFacultyData.qualification_desc}
+                    onChange={(e) =>
+                      setNewFacultyData({
+                        ...newFacultyData,
+                        qualification_desc: e.target.value,
+                      })
+                    }
+                    placeholder="e.g. Conferred by premier recognized universities in compliance with UGC/AICTE & NCCT standards."
+                    className="w-full p-2 border border-slate-300 rounded outline-none focus:ring-1 focus:ring-[#0288D1]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Expertise Description
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={newFacultyData.expertise_desc}
+                    onChange={(e) =>
+                      setNewFacultyData({
+                        ...newFacultyData,
+                        expertise_desc: e.target.value,
+                      })
+                    }
+                    placeholder="e.g. Includes curriculum design, seminar guidance, and consulting for cooperative federations."
+                    className="w-full p-2 border border-slate-300 rounded outline-none focus:ring-1 focus:ring-[#0288D1]"
+                  />
+                </div>
+              </div>
+
+              {/* Dynamic Portfolio Cards Builder (Up to 4 Cards) */}
+              <div className="p-3 bg-slate-50 border border-slate-200 rounded space-y-3">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <label className="block font-bold text-slate-700">
+                      Programmes &amp; Institutional Portfolio Cards ({(newFacultyData.portfolio || []).length}/4)
+                    </label>
+                    <p className="text-[10px] text-slate-500">
+                      Add up to 4 cards (e.g. MBA, HDCM, In-Service MDPs, Academic Administration).
+                    </p>
+                  </div>
+                  {(newFacultyData.portfolio || []).length < 4 && (
+                    <button
+                      type="button"
+                      onClick={handleAddPortfolioCard}
+                      className="px-2.5 py-1 bg-[#0288D1] hover:bg-[#0277bd] text-white font-bold rounded flex items-center gap-1 text-[11px]"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Add Card</span>
+                    </button>
+                  )}
+                </div>
+
+                {(newFacultyData.portfolio || []).length === 0 ? (
+                  <p className="text-[11px] text-slate-500 italic py-2 text-center border border-dashed border-slate-300 rounded bg-white">
+                    No custom portfolio cards added yet. Default MICM institutional portfolio cards will display unless you add cards here.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {(newFacultyData.portfolio || []).map((card, idx) => (
+                      <div
+                        key={idx}
+                        className="p-2.5 bg-white border border-slate-200 rounded space-y-2 relative"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#0288D1]">
+                            Card {idx + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemovePortfolioCard(idx)}
+                            className="text-red-500 hover:text-red-700 p-0.5"
+                            title="Remove Card"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <input
+                          type="text"
+                          value={card.title || ""}
+                          onChange={(e) =>
+                            handleUpdatePortfolioCard(idx, "title", e.target.value)
+                          }
+                          placeholder="Card Title (e.g. MBA Programme)"
+                          className="w-full p-1.5 border border-slate-300 rounded outline-none text-xs font-semibold"
+                        />
+                        <textarea
+                          rows={2}
+                          value={card.description || ""}
+                          onChange={(e) =>
+                            handleUpdatePortfolioCard(idx, "description", e.target.value)
+                          }
+                          placeholder="Card description..."
+                          className="w-full p-1.5 border border-slate-300 rounded outline-none text-xs"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Research &amp; Publications (One per line)
+                </label>
+                <textarea
+                  rows={3}
+                  value={newFacultyData.research_publications}
+                  onChange={(e) =>
+                    setNewFacultyData({
+                      ...newFacultyData,
+                      research_publications: e.target.value,
+                    })
+                  }
+                  placeholder="Enter each publication on a new line"
+                  className="w-full p-2 border border-slate-300 rounded outline-none focus:ring-1 focus:ring-[#0288D1]"
                 />
               </div>
 
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
-                  Area of Specialization &amp; Expertise
+                  Achievements (One per line)
                 </label>
-                <input
-                  type="text"
-                  value={newFacultyData.expertise}
+                <textarea
+                  rows={3}
+                  value={newFacultyData.achievements}
                   onChange={(e) =>
                     setNewFacultyData({
                       ...newFacultyData,
-                      expertise: e.target.value,
+                      achievements: e.target.value,
                     })
                   }
-                  placeholder="e.g. Financial Management, Cooperative Accounting"
-                  className="w-full p-2 border border-slate-300 rounded outline-none"
+                  placeholder="Enter each achievement on a new line"
+                  className="w-full p-2 border border-slate-300 rounded outline-none focus:ring-1 focus:ring-[#0288D1]"
                 />
               </div>
 

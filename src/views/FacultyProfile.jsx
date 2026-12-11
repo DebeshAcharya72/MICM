@@ -3,21 +3,20 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { 
-  GraduationCap, 
-  Building2, 
-  BookOpen, 
-  Mail, 
-  Phone, 
-  ArrowLeft, 
-  Award, 
-  ShieldCheck, 
-  Briefcase, 
-  Calendar, 
+import {
+  GraduationCap,
+  Building2,
+  BookOpen,
+  Mail,
+  Phone,
+  ArrowLeft,
+  Award,
+  ShieldCheck,
+  Briefcase,
   Sparkles,
   MapPin,
-  ExternalLink,
-  ChevronRight
+  ChevronRight,
+  FileText
 } from 'lucide-react';
 import { api } from '../services/api';
 import { facultyData } from '../data/facultyData';
@@ -123,6 +122,45 @@ export default function FacultyProfile({ facultyId: propFacultyId }) {
     member.designation.toLowerCase().includes('principal') ||
     member.designation.toLowerCase().includes('dean')
   ));
+
+  const parseListField = (val) => {
+    if (Array.isArray(val)) return val.map((item) => String(item).trim()).filter(Boolean);
+    if (typeof val === 'string') return val.split('\n').map((item) => item.trim()).filter(Boolean);
+    return [];
+  };
+
+  const researchList = parseListField(member.research_publications);
+  const achievementsList = parseListField(member.achievements);
+  const bioText = (member.bio_overview || member.bio || '').trim();
+  const badgeRole = member.badge_role || 'Post-Graduate & Executive Mentorship';
+  const badgeAffiliation = member.badge_affiliation || 'National Council for Cooperative Training (NCCT)';
+  const officeLocation = member.office_location || 'Academic Block, MICM Campus, Unit-VIII, Bhubaneswar - 751012, Odisha';
+  const qualificationDesc = member.qualification_desc || 'Conferred by premier recognized universities in compliance with UGC/AICTE & NCCT academic standards.';
+  const expertiseDesc = member.expertise_desc || 'Includes curriculum design, seminar guidance, and consulting for cooperative federations and rural banks.';
+
+  const defaultPortfolio = [
+    {
+      title: 'MBA (Master of Business Administration)',
+      description: 'Core management subjects, specialized electives, student mentorship, and summer internship project evaluations.'
+    },
+    {
+      title: 'HDCM (Higher Diploma in Cooperative Management)',
+      description: 'Cooperative law, accountancy, banking operations, and supervisory frameworks for in-service candidates.'
+    },
+    {
+      title: 'In-Service MDPs & PACS Workshops',
+      description: 'Hands-on modules for PACS secretaries, auditors, and cooperative bank executives across Odisha.'
+    },
+    {
+      title: 'Academic Administration & Committees',
+      description: 'Active participation in institutional statutory committees, library development, and anti-ragging councils.'
+    }
+  ];
+
+  const customPortfolio = Array.isArray(member.portfolio)
+    ? member.portfolio.filter((item) => item && (item.title?.trim() || item.description?.trim()))
+    : [];
+  const portfolioCards = customPortfolio.length > 0 ? customPortfolio : defaultPortfolio;
 
   return (
     <div className="bg-slate-50 min-h-screen pb-20">
@@ -232,7 +270,7 @@ export default function FacultyProfile({ facultyId: propFacultyId }) {
                 <div className="min-w-0 flex-1">
                   <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Office Location</p>
                   <p className="text-slate-700 font-medium">
-                    Academic Block, MICM Campus, Unit-VIII, Bhubaneswar - 751012, Odisha
+                    {officeLocation}
                   </p>
                 </div>
               </div>
@@ -262,25 +300,35 @@ export default function FacultyProfile({ facultyId: propFacultyId }) {
                 {member.designation} &bull; {member.department || 'Management Studies'}
               </p>
 
-              <div className="mt-5 text-sm text-slate-600 leading-relaxed space-y-3">
-                <p>
-                  {member.name} serves as a key academic mentor and faculty member at the <strong>Madhusudan Institute of Co-operative Management (MICM), Bhubaneswar</strong>. Dedicated to advancing analytical rigor, cooperative governance, and managerial competencies among post-graduate MBA scholars and in-service cooperative leaders.
-                </p>
-                <p>
-                  With rich expertise across cooperative institutions, public policy, and contemporary management practices, {member.name.split(' ')[0]} actively leads postgraduate classroom pedagogy, executive training modules, and field-oriented syndicate studies.
-                </p>
-              </div>
+              {bioText ? (
+                <div className="mt-5 text-sm text-slate-600 leading-relaxed whitespace-pre-line">
+                  {bioText}
+                </div>
+              ) : (
+                <div className="mt-5 text-sm text-slate-600 leading-relaxed space-y-3">
+                  <p>
+                    {member.name} serves as a key academic mentor and faculty member at the <strong>Madhusudan Institute of Co-operative Management (MICM), Bhubaneswar</strong>. Dedicated to advancing analytical rigor, cooperative governance, and managerial competencies among post-graduate MBA scholars and in-service cooperative leaders.
+                  </p>
+                  <p>
+                    With rich expertise across cooperative institutions, public policy, and contemporary management practices, {member.name.split(' ')[0]} actively leads postgraduate classroom pedagogy, executive training modules, and field-oriented syndicate studies.
+                  </p>
+                </div>
+              )}
 
               {/* Badges / Highlights */}
               <div className="mt-6 pt-6 border-t border-slate-100 flex flex-wrap gap-2 text-xs">
-                <span className="bg-sky-50 text-[#0288D1] border border-sky-100 px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5">
-                  <GraduationCap className="w-4 h-4" />
-                  Post-Graduate &amp; Executive Mentorship
-                </span>
-                <span className="bg-amber-50 text-amber-800 border border-amber-100 px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5">
-                  <Briefcase className="w-4 h-4" />
-                  National Council for Cooperative Training (NCCT)
-                </span>
+                {badgeRole && (
+                  <span className="bg-sky-50 text-[#0288D1] border border-sky-100 px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5">
+                    <GraduationCap className="w-4 h-4" />
+                    <span>{badgeRole}</span>
+                  </span>
+                )}
+                {badgeAffiliation && (
+                  <span className="bg-amber-50 text-amber-800 border border-amber-100 px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5">
+                    <Briefcase className="w-4 h-4" />
+                    <span>{badgeAffiliation}</span>
+                  </span>
+                )}
               </div>
             </div>
 
@@ -299,8 +347,8 @@ export default function FacultyProfile({ facultyId: propFacultyId }) {
                   <p className="text-sm font-bold text-slate-800">
                     {member.qualifications || 'Ph.D., Master of Business Administration'}
                   </p>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Conferred by premier recognized universities in compliance with UGC/AICTE &amp; NCCT academic standards.
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    {qualificationDesc}
                   </p>
                 </div>
               </div>
@@ -318,12 +366,74 @@ export default function FacultyProfile({ facultyId: propFacultyId }) {
                   <p className="text-sm font-bold text-slate-800">
                     {member.expertise || 'Cooperative Management, Strategic Governance, Public Policy'}
                   </p>
-                  <p className="text-xs text-slate-500 mt-1">
-                    Includes curriculum design, seminar guidance, and consulting for cooperative federations and rural banks.
+                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                    {expertiseDesc}
                   </p>
                 </div>
               </div>
             </div>
+
+            {/* Dynamic Research & Publications Section (Hidden if empty) */}
+            {researchList.length > 0 && (
+              <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-8">
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <h3 className="font-serif text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
+                    <BookOpen className="w-5 h-5 text-[#0288D1]" />
+                    <span>Research &amp; Publications</span>
+                  </h3>
+                  <span className="text-[11px] font-bold bg-sky-50 text-[#0288D1] border border-sky-100 px-2.5 py-0.5 rounded-full">
+                    {researchList.length} {researchList.length === 1 ? 'Publication' : 'Publications'}
+                  </span>
+                </div>
+
+                <ul className="space-y-3">
+                  {researchList.map((paper, idx) => (
+                    <li
+                      key={idx}
+                      className="p-3.5 rounded-xl border border-slate-100 bg-slate-50/70 flex items-start gap-3 text-xs sm:text-sm text-slate-700"
+                    >
+                      <div className="w-6 h-6 rounded-lg bg-sky-100 text-[#0288D1] flex items-center justify-center shrink-0 mt-0.5">
+                        <FileText className="w-3.5 h-3.5" />
+                      </div>
+                      <span className="leading-relaxed font-medium text-slate-800">
+                        {paper}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* Dynamic Achievements Section (Hidden if empty) */}
+            {achievementsList.length > 0 && (
+              <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-8">
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <h3 className="font-serif text-lg sm:text-xl font-bold text-slate-900 flex items-center gap-2">
+                    <Award className="w-5 h-5 text-amber-500" />
+                    <span>Achievements</span>
+                  </h3>
+                  <span className="text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200/60 px-2.5 py-0.5 rounded-full">
+                    {achievementsList.length} {achievementsList.length === 1 ? 'Honour' : 'Honours'}
+                  </span>
+                </div>
+
+                <ul className="space-y-3">
+                  {achievementsList.map((ach, idx) => (
+                    <li
+                      key={idx}
+                      className="p-3.5 rounded-xl border border-amber-100 bg-amber-50/40 flex items-start gap-3 text-xs sm:text-sm text-slate-700"
+                    >
+                      <div className="w-6 h-6 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center shrink-0 mt-0.5">
+                        <Award className="w-3.5 h-3.5" />
+                      </div>
+                      <span className="leading-relaxed font-medium text-slate-800">
+                        {ach}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
             {/* Academic Responsibilities & Programmes Taught */}
             <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-8">
@@ -333,33 +443,16 @@ export default function FacultyProfile({ facultyId: propFacultyId }) {
               </h3>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/70">
-                  <div className="font-bold text-slate-800 text-sm">MBA (Master of Business Administration)</div>
-                  <p className="text-slate-500 mt-1">
-                    Core management subjects, specialized electives, student mentorship, and summer internship project evaluations.
-                  </p>
-                </div>
-
-                <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/70">
-                  <div className="font-bold text-slate-800 text-sm">HDCM (Higher Diploma in Cooperative Management)</div>
-                  <p className="text-slate-500 mt-1">
-                    Cooperative law, accountancy, banking operations, and supervisory frameworks for in-service candidates.
-                  </p>
-                </div>
-
-                <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/70">
-                  <div className="font-bold text-slate-800 text-sm">In-Service MDPs &amp; PACS Workshops</div>
-                  <p className="text-slate-500 mt-1">
-                    Hands-on modules for PACS secretaries, auditors, and cooperative bank executives across Odisha.
-                  </p>
-                </div>
-
-                <div className="p-4 rounded-xl border border-slate-100 bg-slate-50/70">
-                  <div className="font-bold text-slate-800 text-sm">Academic Administration &amp; Committees</div>
-                  <p className="text-slate-500 mt-1">
-                    Active participation in institutional statutory committees, library development, and anti-ragging councils.
-                  </p>
-                </div>
+                {portfolioCards.map((item, idx) => (
+                  <div key={idx} className="p-4 rounded-xl border border-slate-100 bg-slate-50/70">
+                    {item.title && (
+                      <div className="font-bold text-slate-800 text-sm">{item.title}</div>
+                    )}
+                    {item.description && (
+                      <p className="text-slate-500 mt-1 leading-relaxed">{item.description}</p>
+                    )}
+                  </div>
+                ))}
               </div>
 
               {/* Bottom Action / Return button */}

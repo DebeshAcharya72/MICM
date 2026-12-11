@@ -20,8 +20,23 @@ export async function POST(request) {
 
   try {
     const body = await request.json();
-    const member = await db.createFaculty(body);
-    return NextResponse.json({ id: member.id, message: "Faculty member added successfully" });
+    const member = await db.createFaculty({
+      ...body,
+      bio_overview: body.bio_overview ?? body.bio ?? "",
+      badge_role: body.badge_role ?? "Post-Graduate & Executive Mentorship",
+      badge_affiliation: body.badge_affiliation ?? "National Council for Cooperative Training (NCCT)",
+      office_location: body.office_location ?? "Academic Block, MICM Campus, Unit-VIII, Bhubaneswar - 751012",
+      qualification_desc: body.qualification_desc ?? "",
+      expertise_desc: body.expertise_desc ?? "",
+      portfolio: Array.isArray(body.portfolio) ? body.portfolio : [],
+      research_publications: body.research_publications ?? [],
+      achievements: body.achievements ?? [],
+    });
+    return NextResponse.json({
+      id: member.id,
+      faculty: member,
+      message: "Faculty member added successfully",
+    });
   } catch (err) {
     return NextResponse.json({ detail: "Failed to add faculty member" }, { status: 400 });
   }
