@@ -193,7 +193,7 @@ export const api = {
     return await res.json();
   },
 
-  // Image Upload (ImgBB with resilient fallback)
+  // File & Image Upload (AWS S3)
   uploadImage: async (file) => {
     console.log("[api.uploadImage] Preparing upload for file:", file?.name, file?.size);
     const formData = new FormData();
@@ -723,6 +723,137 @@ export const api = {
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || 'Failed to delete student report');
+    }
+    return await res.json();
+  },
+
+  // Management Committee CMS
+  getManagementCommittee: async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/management-committee`);
+      if (!res.ok) return [];
+      return await res.json();
+    } catch {
+      return [];
+    }
+  },
+
+  createManagementMember: async (memberData, token) => {
+    const res = await fetch(`${API_BASE_URL}/management-committee`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(memberData),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to add committee member');
+    }
+    return await res.json();
+  },
+
+  updateManagementMember: async (id, memberData, token) => {
+    const res = await fetch(`${API_BASE_URL}/management-committee?id=${id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(memberData),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to update committee member');
+    }
+    return await res.json();
+  },
+
+  deleteManagementMember: async (id, token) => {
+    const res = await fetch(`${API_BASE_URL}/management-committee?id=${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to delete committee member');
+    }
+    return await res.json();
+  },
+
+  // Careers & Job Applications
+  getCareers: async (activeOnly = false) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/careers${activeOnly ? '?active_only=true' : ''}`);
+      if (!res.ok) return [];
+      return await res.json();
+    } catch {
+      return [];
+    }
+  },
+
+  createCareer: async (careerData, token) => {
+    const res = await fetch(`${API_BASE_URL}/careers`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(careerData),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to post job opening');
+    }
+    return await res.json();
+  },
+
+  deleteCareer: async (id, token) => {
+    const res = await fetch(`${API_BASE_URL}/careers?id=${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to delete job opening');
+    }
+    return await res.json();
+  },
+
+  submitCareerApplication: async (appData) => {
+    const res = await fetch(`${API_BASE_URL}/career-applications`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(appData),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to submit job application');
+    }
+    return await res.json();
+  },
+
+  getCareerApplications: async (token) => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/career-applications`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return [];
+      return await res.json();
+    } catch {
+      return [];
+    }
+  },
+
+  deleteCareerApplication: async (id, token) => {
+    const res = await fetch(`${API_BASE_URL}/career-applications?id=${id}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to delete career application');
     }
     return await res.json();
   },

@@ -101,7 +101,38 @@ export default function Admin() {
   const [alumniRequests, setAlumniRequests] = useState([]);
   const [gallery, setGallery] = useState([]);
   const [studentReports, setStudentReports] = useState([]);
+  const [managementCommittee, setManagementCommittee] = useState([]);
+  const [careers, setCareers] = useState([]);
+  const [careerApplications, setCareerApplications] = useState([]);
   const [selectedStudentReport, setSelectedStudentReport] = useState(null);
+
+  // Careers Modal State
+  const [newCareerModal, setNewCareerModal] = useState(false);
+  const [newCareerData, setNewCareerData] = useState({
+    title: "",
+    department: "",
+    location: "MICM Campus, Bhubaneswar",
+    job_type: "Full-Time",
+    description: "",
+    requirements: "",
+    closing_date: "",
+    is_active: 1,
+  });
+
+  // Management Committee Modal State
+  const [newCommitteeModal, setNewCommitteeModal] = useState(false);
+  const [editingCommitteeId, setEditingCommitteeId] = useState(null);
+  const [newCommitteeData, setNewCommitteeData] = useState({
+    name: "",
+    designation: "",
+    organization: "",
+    committee_role: "Member",
+    order_seq: 99,
+    image_url: "",
+  });
+  const [committeeImagePreview, setCommitteeImagePreview] = useState("");
+  const [committeeUploading, setCommitteeUploading] = useState(false);
+  const [committeeUploadError, setCommitteeUploadError] = useState("");
 
   // Gallery Modal State
   const [newGalleryModal, setNewGalleryModal] = useState(false);
@@ -246,9 +277,14 @@ export default function Admin() {
   });
 
   const emptyFacultyForm = {
+    staff_type: "teaching",
     name: "",
     designation: "",
     department: "Management Studies",
+    father_name: "",
+    dob: "",
+    appointment_type: "Regular",
+    mobile_no: "",
     qualifications: "",
     qualification_desc: "",
     expertise: "",
@@ -295,7 +331,7 @@ export default function Admin() {
 
     setLoading(true);
     try {
-      const [s, a, e, n, g, f, b, tr, an, pl, cn, ql, ps, rec, intern, ev, alm, alReq, gal, stRep] = await Promise.allSettled([
+      const [s, a, e, n, g, f, b, tr, an, pl, cn, ql, ps, rec, intern, ev, alm, alReq, gal, stRep, mcList, carList, carApps] = await Promise.allSettled([
         api.getDashboardStats(authToken),
         api.getApplications(authToken),
         api.getEnquiries(authToken),
@@ -316,6 +352,9 @@ export default function Admin() {
         api.getAlumniRequests(authToken),
         api.getGallery(),
         api.getStudentReports(authToken),
+        api.getManagementCommittee(),
+        api.getCareers(false),
+        api.getCareerApplications(authToken),
       ]);
 
       if (s.status === "fulfilled" && s.value) setStats(s.value);
@@ -357,6 +396,12 @@ export default function Admin() {
         setGallery(gal.value);
       if (stRep.status === "fulfilled" && Array.isArray(stRep.value))
         setStudentReports(stRep.value);
+      if (mcList.status === "fulfilled" && Array.isArray(mcList.value))
+        setManagementCommittee(mcList.value);
+      if (carList.status === "fulfilled" && Array.isArray(carList.value))
+        setCareers(carList.value);
+      if (carApps.status === "fulfilled" && Array.isArray(carApps.value))
+        setCareerApplications(carApps.value);
     } catch (err) {
       console.warn("Could not fetch remote dashboard data:", err);
     } finally {
@@ -723,7 +768,7 @@ export default function Admin() {
       }
     } catch (err) {
       console.error("Recruiter logo upload error:", err);
-      setRecruiterUploadError(err.message || "Failed to upload logo to ImgBB");
+      setRecruiterUploadError(err.message || "Failed to upload logo to AWS S3");
     } finally {
       setRecruiterUploading(false);
     }
@@ -797,7 +842,7 @@ export default function Admin() {
       }
     } catch (err) {
       console.error("Event image upload error:", err);
-      setEventUploadError(err.message || "Failed to upload image to ImgBB");
+      setEventUploadError(err.message || "Failed to upload image to AWS S3");
     } finally {
       setEventUploading(false);
     }
@@ -847,7 +892,7 @@ export default function Admin() {
       }
     } catch (err) {
       console.error("Alumni photo upload error:", err);
-      setAlumniUploadError(err.message || "Failed to upload photo to ImgBB");
+      setAlumniUploadError(err.message || "Failed to upload photo to AWS S3");
     } finally {
       setAlumniUploading(false);
     }
@@ -979,6 +1024,134 @@ export default function Admin() {
     }
   };
 
+  // Management Committee Handlers
+  const handleCommitteeImageChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setCommitteeImagePreview(URL.createObjectURL(file));
+    setCommitteeUploading(true);
+    setCommitteeUploadError("");
+
+    try {
+      const res = await api.uploadImage(file);
+      if (res && res.url) {
+        setNewCommitteeData((prev) => ({
+          ...prev,
+          image_url: res.url,
+        }));
+      }
+    } catch (err) {
+      console.error("Committee member photo upload error:", err);
+      setCommitteeUploadError(err.message || "Failed to upload photo");
+    } finally {
+      setCommitteeUploading(false);
+    }
+  };
+
+  const handleEditCommitteeClick = (member) => {
+    setEditingCommitteeId(member.id);
+    setNewCommitteeData({
+      name: member.name || "",
+      designation: member.designation || "",
+      organization: member.organization || "",
+      committee_role: member.committee_role || "Member",
+      order_seq: member.order_seq ?? 99,
+      image_url: member.image_url || "",
+    });
+    setCommitteeImagePreview(member.image_url || "");
+    setCommitteeUploadError("");
+    setNewCommitteeModal(true);
+  };
+
+  const handleSaveCommitteeMember = async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        ...newCommitteeData,
+        order_seq:
+          newCommitteeData.order_seq !== "" && !isNaN(Number(newCommitteeData.order_seq))
+            ? Number(newCommitteeData.order_seq)
+            : 99,
+      };
+      if (editingCommitteeId) {
+        await api.updateManagementMember(editingCommitteeId, payload, token);
+      } else {
+        await api.createManagementMember(payload, token);
+      }
+      setEditingCommitteeId(null);
+      setNewCommitteeModal(false);
+      setNewCommitteeData({
+        name: "",
+        designation: "",
+        organization: "",
+        committee_role: "Member",
+        order_seq: 99,
+        image_url: "",
+      });
+      setCommitteeImagePreview("");
+      setCommitteeUploadError("");
+      loadAdminData(token);
+    } catch (err) {
+      alert("Failed to save committee member: " + err.message);
+    }
+  };
+
+  const handleDeleteCommitteeMember = async (id) => {
+    if (window.confirm("Are you sure you want to remove this Management Committee member?")) {
+      try {
+        await api.deleteManagementMember(id, token);
+        loadAdminData(token);
+      } catch {
+        setManagementCommittee(managementCommittee.filter((m) => m.id !== id));
+      }
+    }
+  };
+
+  // Careers Handlers
+  const handleCreateCareer = async (e) => {
+    e.preventDefault();
+    try {
+      await api.createCareer(newCareerData, token);
+      setNewCareerModal(false);
+      setNewCareerData({
+        title: "",
+        department: "",
+        location: "MICM Campus, Bhubaneswar",
+        job_type: "Full-Time",
+        description: "",
+        requirements: "",
+        closing_date: "",
+        is_active: 1,
+      });
+      loadAdminData(token);
+    } catch (err) {
+      alert("Failed to post job opening: " + err.message);
+    }
+  };
+
+  const handleDeleteCareer = async (id) => {
+    if (window.confirm("Are you sure you want to delete this job posting?")) {
+      try {
+        await api.deleteCareer(id, token);
+        loadAdminData(token);
+      } catch {
+        setCareers(careers.filter((c) => c.id !== id));
+      }
+    }
+  };
+
+  const handleDeleteCareerApplication = async (id) => {
+    if (window.confirm("Are you sure you want to delete this job application?")) {
+      try {
+        await api.deleteCareerApplication(id, token);
+        loadAdminData(token);
+      } catch {
+        setCareerApplications(careerApplications.filter((a) => a.id !== id));
+      }
+    }
+  };
+
   const handleDeleteStudentReport = async (id) => {
     if (window.confirm("Are you sure you want to delete this student reporting record?")) {
       try {
@@ -991,7 +1164,7 @@ export default function Admin() {
     }
   };
 
-  // Upload Faculty Image via ImgBB
+  // Upload Faculty Image via AWS S3
   const handleFacultyImageChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -1010,7 +1183,7 @@ export default function Admin() {
       }
     } catch (err) {
       console.error("Faculty image upload error:", err);
-      setFacultyUploadError(err.message || "Failed to upload photo to ImgBB");
+      setFacultyUploadError(err.message || "Failed to upload photo to AWS S3");
     } finally {
       setFacultyUploading(false);
     }
@@ -1026,9 +1199,17 @@ export default function Admin() {
 
     setEditingFacultyId(facultyMember.id);
     setNewFacultyData({
+      staff_type: facultyMember.staff_type || "teaching",
       name: facultyMember.name || "",
       designation: facultyMember.designation || "",
-      department: facultyMember.department || "Management Studies",
+      department:
+        facultyMember.department === "Admin and Library Staff"
+          ? "Admin & Library"
+          : facultyMember.department || "Management Studies",
+      father_name: facultyMember.father_name || "",
+      dob: facultyMember.dob || "",
+      appointment_type: facultyMember.appointment_type || "Regular",
+      mobile_no: facultyMember.mobile_no || facultyMember.phone || "",
       qualifications: facultyMember.qualifications || "",
       qualification_desc: facultyMember.qualification_desc || "",
       expertise: facultyMember.expertise || "",
@@ -1139,7 +1320,7 @@ export default function Admin() {
     }
   };
 
-  // Upload Banner Custom Background Image via ImgBB
+  // Upload Banner Custom Background Image via AWS S3
   const handleBannerImageChange = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -1158,7 +1339,7 @@ export default function Admin() {
     } catch (err) {
       console.error("Banner image upload error:", err);
       setBannerUploadError(
-        err.message || "Failed to upload banner image to ImgBB",
+        err.message || "Failed to upload banner image to AWS S3",
       );
     } finally {
       setBannerUploading(false);
@@ -1450,7 +1631,7 @@ export default function Admin() {
               CMS Navigation
             </span>
             <span className="text-[10px] font-bold bg-sky-100 text-[#0288D1] px-1.5 py-0.5 rounded">
-              15 Modules
+              17 Modules
             </span>
           </div>
 
@@ -1544,8 +1725,18 @@ export default function Admin() {
               },
               {
                 id: "faculty",
-                label: `Faculty Directory (${faculty.length})`,
+                label: `Employees CMS (${faculty.length})`,
                 icon: Users,
+              },
+              {
+                id: "management_committee",
+                label: `Management Committee CMS (${managementCommittee.length})`,
+                icon: Building2,
+              },
+              {
+                id: "careers",
+                label: `Careers CMS (${careers.length})`,
+                icon: Briefcase,
               },
               {
                 id: "banners",
@@ -2135,12 +2326,12 @@ export default function Admin() {
           </div>
         )}
 
-        {/* TAB 6: FACULTY DIRECTORY CMS */}
+        {/* TAB 6: EMPLOYEES CMS (TEACHING & NON-TEACHING) */}
         {activeTab === "faculty" && (
           <div className="space-y-4">
             <div className="flex justify-between items-center">
               <h3 className="font-bold text-sm text-[#0B1B3D]">
-                Faculty Directory Management
+                Employees CMS (Teaching &amp; Non-Teaching Staff)
               </h3>
               <button
                 onClick={() => {
@@ -2153,96 +2344,136 @@ export default function Admin() {
                 className="bg-[#0288D1] hover:bg-[#0277bd] text-white px-3.5 py-1.5 rounded text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors"
               >
                 <Plus className="w-4 h-4" />
-                <span>Add Faculty Member</span>
+                <span>Add Employee</span>
               </button>
             </div>
 
             <div className="bg-white border border-slate-300 rounded-md shadow-xs overflow-hidden">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-[#0288D1] text-white">
-                  <tr>
-                    <th className="p-3 font-bold border-r border-sky-600 text-center w-14">
-                      Photo
-                    </th>
-                    <th className="p-3 font-bold border-r border-sky-600">
-                      Name &amp; Designation
-                    </th>
-                    <th className="p-3 font-bold border-r border-sky-600">
-                      Department
-                    </th>
-                    <th className="p-3 font-bold border-r border-sky-600">
-                      Qualifications
-                    </th>
-                    <th className="p-3 font-bold border-r border-sky-600">
-                      Expertise
-                    </th>
-                    <th className="p-3 font-bold border-r border-sky-600">
-                      Contact
-                    </th>
-                    <th className="p-3 font-bold text-center w-20">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200">
-                  {faculty.map((f) => (
-                    <tr key={f.id} className="hover:bg-slate-50">
-                      <td className="p-2 border-r text-center">
-                        {f.image_url ? (
-                          <img
-                            src={f.image_url}
-                            alt={f.name}
-                            className="w-10 h-10 rounded-full object-cover mx-auto border-2 border-sky-400 shadow-xs"
-                          />
-                        ) : (
-                          <div className="w-10 h-10 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-xs mx-auto border border-slate-300">
-                            {f.name
-                              .replace(/^(Dr\.|Prof\.|Mr\.|Ms\.)\s*/i, "")
-                              .slice(0, 2)
-                              .toUpperCase()}
-                          </div>
-                        )}
-                      </td>
-                      <td className="p-3 border-r">
-                        <div className="font-extrabold text-slate-900">
-                          {f.name}
-                        </div>
-                        <div className="text-[11px] text-[#0288D1] font-semibold">
-                          {f.designation}
-                        </div>
-                      </td>
-                      <td className="p-3 border-r text-slate-700">
-                        {f.department}
-                      </td>
-                      <td className="p-3 border-r text-slate-600">
-                        {f.qualifications}
-                      </td>
-                      <td className="p-3 border-r text-slate-600">
-                        {f.expertise}
-                      </td>
-                      <td className="p-3 border-r text-slate-600 font-mono text-[11px]">
-                        {f.email}
-                      </td>
-                      <td className="p-3 text-center">
-                        <div className="flex items-center justify-center gap-1">
-                          <button
-                            onClick={() => handleEditFacultyClick(f)}
-                            className="text-blue-600 hover:text-blue-800 p-1 transition-colors"
-                            title="Edit Faculty Member"
-                          >
-                            <Edit3 className="w-4 h-4" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteFaculty(f.id)}
-                            className="text-red-600 hover:text-red-800 p-1 transition-colors"
-                            title="Delete Faculty Member"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      </td>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#0288D1] text-white">
+                    <tr>
+                      <th className="p-3 font-bold border-r border-sky-600 text-center w-14">
+                        Photo
+                      </th>
+                      <th className="p-3 font-bold border-r border-sky-600">
+                        Name &amp; Designation
+                      </th>
+                      <th className="p-3 font-bold border-r border-sky-600 text-center">
+                        Staff Type
+                      </th>
+                      <th className="p-3 font-bold border-r border-sky-600">
+                        Department / Wing
+                      </th>
+                      <th className="p-3 font-bold border-r border-sky-600">
+                        Profile / Appointment Details
+                      </th>
+                      <th className="p-3 font-bold border-r border-sky-600">
+                        Contact
+                      </th>
+                      <th className="p-3 font-bold text-center w-20">Action</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {faculty.map((f) => {
+                      const isNonTeaching = f.staff_type === "non_teaching";
+                      return (
+                        <tr key={f.id} className="hover:bg-slate-50">
+                          <td className="p-2 border-r text-center">
+                            {f.image_url ? (
+                              <img
+                                src={f.image_url}
+                                alt={f.name}
+                                className="w-10 h-10 rounded-full object-cover mx-auto border-2 border-sky-400 shadow-xs"
+                              />
+                            ) : (
+                              <div className="w-10 h-10 rounded-full bg-slate-200 text-slate-700 flex items-center justify-center font-bold text-xs mx-auto border border-slate-300">
+                                {f.name
+                                  .replace(/^(Dr\.|Prof\.|Mr\.|Ms\.|Mrs\.)\s*/i, "")
+                                  .slice(0, 2)
+                                  .toUpperCase()}
+                              </div>
+                            )}
+                          </td>
+                          <td className="p-3 border-r">
+                            <div className="font-extrabold text-slate-900">
+                              {f.name}
+                            </div>
+                            <div className="text-[11px] text-[#0288D1] font-semibold">
+                              {f.designation}
+                            </div>
+                          </td>
+                          <td className="p-3 border-r text-center">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                                isNonTeaching
+                                  ? "bg-amber-50 text-amber-800 border-amber-200"
+                                  : "bg-sky-50 text-[#0288D1] border-sky-200"
+                              }`}
+                            >
+                              {isNonTeaching ? "Non-Teaching" : "Teaching"}
+                            </span>
+                          </td>
+                          <td className="p-3 border-r text-slate-700 font-medium">
+                            {f.department || "-"}
+                          </td>
+                          <td className="p-3 border-r text-slate-600 text-[11px]">
+                            {isNonTeaching ? (
+                              <div className="space-y-0.5">
+                                {f.father_name && (
+                                  <div>
+                                    <strong>Father:</strong> {f.father_name}
+                                  </div>
+                                )}
+                                <div className="flex flex-wrap gap-2">
+                                  {f.appointment_type && (
+                                    <span className="font-bold text-emerald-700">
+                                      {f.appointment_type}
+                                    </span>
+                                  )}
+                                  {f.dob && <span>DOB: {f.dob}</span>}
+                                </div>
+                              </div>
+                            ) : (
+                              <div>
+                                <div className="font-semibold text-slate-700">
+                                  {f.qualifications || "-"}
+                                </div>
+                                {f.expertise && (
+                                  <div className="text-[10px] text-slate-500 mt-0.5">
+                                    {f.expertise}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                          <td className="p-3 border-r text-slate-600 font-mono text-[11px]">
+                            {isNonTeaching ? f.mobile_no || f.phone || "-" : f.email || "-"}
+                          </td>
+                          <td className="p-3 text-center">
+                            <div className="flex items-center justify-center gap-1">
+                              <button
+                                onClick={() => handleEditFacultyClick(f)}
+                                className="text-blue-600 hover:text-blue-800 p-1 transition-colors"
+                                title="Edit Employee"
+                              >
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteFaculty(f.id)}
+                                className="text-red-600 hover:text-red-800 p-1 transition-colors"
+                                title="Delete Employee"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
@@ -3493,6 +3724,333 @@ export default function Admin() {
             </div>
           </div>
         )}
+        {/* TAB: MANAGEMENT COMMITTEE CMS */}
+        {activeTab === "management_committee" && (
+          <div className="space-y-4">
+            <div className="bg-white rounded-md border border-slate-300 shadow-sm p-4">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
+                <div>
+                  <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
+                    <Building2 className="w-5 h-5 text-[#0288D1]" />
+                    <span>Management Committee CMS ({managementCommittee.length})</span>
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Manage MICM Management Committee members, roles, display order, and photos.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingCommitteeId(null);
+                    setNewCommitteeData({
+                      name: "",
+                      designation: "",
+                      organization: "",
+                      committee_role: "Member",
+                      order_seq: managementCommittee.length + 1,
+                      image_url: "",
+                    });
+                    setCommitteeImagePreview("");
+                    setCommitteeUploadError("");
+                    setNewCommitteeModal(true);
+                  }}
+                  className="bg-[#0288D1] hover:bg-[#0277bd] text-white px-3.5 py-1.5 rounded text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Add Member</span>
+                </button>
+              </div>
+
+              <div className="overflow-x-auto border rounded border-slate-200">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-[#0B1B3D] text-white">
+                    <tr>
+                      <th className="p-3 w-16 text-center border-r border-[#1a3365]">Photo</th>
+                      <th className="p-3 border-r border-[#1a3365]">Name</th>
+                      <th className="p-3 border-r border-[#1a3365]">Designation &amp; Organization / Address</th>
+                      <th className="p-3 border-r border-[#1a3365]">Role</th>
+                      <th className="p-3 w-20 text-center border-r border-[#1a3365]">Order</th>
+                      <th className="p-3 w-28 text-center">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {managementCommittee.map((member, idx) => (
+                      <tr key={member.id || idx} className="hover:bg-slate-50 transition-colors">
+                        <td className="p-3 text-center border-r">
+                          {member.image_url ? (
+                            <img
+                              src={member.image_url}
+                              alt={member.name}
+                              className="w-10 h-10 object-cover rounded-full border border-slate-200 mx-auto"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-full bg-sky-100 text-[#0288D1] font-bold flex items-center justify-center mx-auto text-xs border border-sky-200">
+                              {member.name ? member.name.charAt(0).toUpperCase() : "M"}
+                            </div>
+                          )}
+                        </td>
+                        <td className="p-3 font-bold text-slate-900 border-r">
+                          {member.name}
+                        </td>
+                        <td className="p-3 text-slate-700 border-r">
+                          <div className="font-semibold text-slate-800">
+                            {member.designation || "-"}
+                          </div>
+                          {member.organization && (
+                            <div className="text-[11px] text-slate-500 mt-0.5">
+                              {member.organization}
+                            </div>
+                          )}
+                        </td>
+                        <td className="p-3 border-r">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                              member.committee_role === "Chairman"
+                                ? "bg-amber-100 text-amber-900 border border-amber-200"
+                                : member.committee_role === "Member Secretary" ||
+                                  member.committee_role === "Member Convener"
+                                ? "bg-sky-100 text-sky-900 border border-sky-200"
+                                : member.committee_role === "Special Invitee"
+                                ? "bg-purple-100 text-purple-900 border border-purple-200"
+                                : "bg-emerald-100 text-emerald-900 border border-emerald-200"
+                            }`}
+                          >
+                            {member.committee_role || "Member"}
+                          </span>
+                        </td>
+                        <td className="p-3 text-center font-mono font-bold text-slate-600 border-r">
+                          {member.order_seq ?? 99}
+                        </td>
+                        <td className="p-3 text-center">
+                          <div className="flex items-center justify-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleEditCommitteeClick(member)}
+                              className="text-sky-600 hover:text-sky-800 p-1"
+                              title="Edit Member"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCommitteeMember(member.id)}
+                              className="text-rose-600 hover:text-rose-800 p-1"
+                              title="Delete Member"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {managementCommittee.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="p-8 text-center text-slate-400">
+                          No management committee members added yet. Click &quot;Add Member&quot; to create one.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+        {/* TAB: CAREERS CMS & JOB APPLICATIONS */}
+        {activeTab === "careers" && (
+          <div className="space-y-6">
+            {/* Posted Job Openings */}
+            <div className="bg-white rounded-md border border-slate-300 shadow-sm p-4">
+              <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4">
+                <div>
+                  <h3 className="text-base font-bold text-slate-800 flex items-center gap-2">
+                    <Briefcase className="w-5 h-5 text-[#0288D1]" />
+                    <span>Careers &amp; Recruitment CMS ({careers.length})</span>
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Post active job vacancies and review candidate applications submitted through the public Careers page.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNewCareerData({
+                      title: "",
+                      department: "",
+                      location: "MICM Campus, Bhubaneswar",
+                      job_type: "Full-Time",
+                      description: "",
+                      requirements: "",
+                      closing_date: "",
+                      is_active: 1,
+                    });
+                    setNewCareerModal(true);
+                  }}
+                  className="bg-[#0288D1] hover:bg-[#0277bd] text-white px-3.5 py-1.5 rounded text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Post New Job</span>
+                </button>
+              </div>
+
+              <div className="overflow-x-auto border rounded border-slate-200">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-[#0B1B3D] text-white">
+                    <tr>
+                      <th className="p-3 border-r border-[#1a3365]">Job Title</th>
+                      <th className="p-3 border-r border-[#1a3365]">Department</th>
+                      <th className="p-3 border-r border-[#1a3365]">Location</th>
+                      <th className="p-3 border-r border-[#1a3365]">Job Type</th>
+                      <th className="p-3 border-r border-[#1a3365]">Closing Date</th>
+                      <th className="p-3 w-24 text-center border-r border-[#1a3365]">Status</th>
+                      <th className="p-3 w-20 text-center">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {careers.map((job) => (
+                      <tr key={job.id} className="hover:bg-slate-50">
+                        <td className="p-3 font-bold text-slate-900 border-r">
+                          {job.title}
+                        </td>
+                        <td className="p-3 text-slate-700 border-r">
+                          {job.department || "-"}
+                        </td>
+                        <td className="p-3 text-slate-600 border-r">
+                          {job.location || "-"}
+                        </td>
+                        <td className="p-3 text-slate-700 font-semibold border-r">
+                          {job.job_type || "Full-Time"}
+                        </td>
+                        <td className="p-3 text-slate-600 border-r whitespace-nowrap">
+                          {job.closing_date || "-"}
+                        </td>
+                        <td className="p-3 text-center border-r">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                              job.is_active
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-slate-200 text-slate-600"
+                            }`}
+                          >
+                            {job.is_active ? "Active" : "Closed"}
+                          </span>
+                        </td>
+                        <td className="p-3 text-center">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCareer(job.id)}
+                            className="text-rose-600 hover:text-rose-800 p-1"
+                            title="Delete Job Posting"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {careers.length === 0 && (
+                      <tr>
+                        <td colSpan={7} className="p-8 text-center text-slate-400">
+                          No job openings posted yet. Click &quot;Post New Job&quot; to publish one.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Candidate Job Applications Sub-Section */}
+            <div className="bg-white rounded-md border border-slate-300 shadow-sm p-4">
+              <div className="mb-3 flex items-center justify-between">
+                <div>
+                  <h4 className="text-sm font-bold text-[#0B1B3D]">
+                    Job Applications Received ({careerApplications.length})
+                  </h4>
+                  <p className="text-xs text-slate-500">
+                    Candidates who applied online via the public Careers portal.
+                  </p>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto border rounded border-slate-200">
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead className="bg-[#0288D1] text-white">
+                    <tr>
+                      <th className="p-3 border-r border-sky-600">Candidate Name</th>
+                      <th className="p-3 border-r border-sky-600">Applied Position</th>
+                      <th className="p-3 border-r border-sky-600">Email &amp; Phone</th>
+                      <th className="p-3 border-r border-sky-600">Qualification &amp; Exp</th>
+                      <th className="p-3 border-r border-sky-600 text-center">Resume</th>
+                      <th className="p-3 border-r border-sky-600">Cover Letter</th>
+                      <th className="p-3 w-16 text-center">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {careerApplications.map((app) => (
+                      <tr key={app.id} className="hover:bg-slate-50">
+                        <td className="p-3 font-bold text-slate-900 border-r">
+                          {app.full_name}
+                        </td>
+                        <td className="p-3 font-semibold text-[#0288D1] border-r">
+                          {app.job_title || `Job #${app.career_id || ""}`}
+                        </td>
+                        <td className="p-3 border-r text-[11px]">
+                          <div className="font-mono text-slate-800">{app.email}</div>
+                          <div className="font-mono text-slate-500">{app.phone}</div>
+                        </td>
+                        <td className="p-3 border-r text-[11px]">
+                          <div className="font-semibold text-slate-800">
+                            {app.qualification || "-"}
+                          </div>
+                          {app.experience && (
+                            <div className="text-slate-500">Exp: {app.experience}</div>
+                          )}
+                        </td>
+                        <td className="p-3 border-r text-center">
+                          {app.resume_url ? (
+                            <a
+                              href={app.resume_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 bg-sky-50 hover:bg-sky-100 text-[#0288D1] border border-sky-200 rounded font-bold text-[11px]"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              <span>Resume</span>
+                            </a>
+                          ) : (
+                            <span className="text-slate-400">-</span>
+                          )}
+                        </td>
+                        <td className="p-3 border-r text-slate-600 max-w-xs">
+                          <p className="line-clamp-3 text-[11px]" title={app.cover_letter}>
+                            {app.cover_letter || "-"}
+                          </p>
+                        </td>
+                        <td className="p-3 text-center">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCareerApplication(app.id)}
+                            className="text-rose-600 hover:text-rose-800 p-1"
+                            title="Delete Application"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {careerApplications.length === 0 && (
+                      <tr>
+                        <td colSpan={7} className="p-8 text-center text-slate-400">
+                          No job applications received yet.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
       </main>
     </div>
 
@@ -3716,7 +4274,7 @@ export default function Admin() {
         </div>
       )}
 
-      {/* MODAL: ADD / EDIT FACULTY (WITH IMGBB PHOTO UPLOAD) */}
+      {/* MODAL: ADD / EDIT EMPLOYEE (TEACHING & NON-TEACHING) */}
       {newFacultyModal && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-md max-w-2xl w-full border border-slate-300 shadow-2xl overflow-hidden my-6 max-h-[90vh] flex flex-col">
@@ -3725,8 +4283,8 @@ export default function Admin() {
                 <Users className="w-4 h-4" />
                 <span>
                   {editingFacultyId
-                    ? "Edit Faculty Member"
-                    : "Add Faculty Member (with ImgBB Photo)"}
+                    ? "Edit Employee"
+                    : "Add Employee (Teaching / Non-Teaching)"}
                 </span>
               </span>
               <button
@@ -3742,16 +4300,51 @@ export default function Admin() {
             </div>
 
             <form onSubmit={handleSaveFaculty} className="p-6 space-y-4 text-xs overflow-y-auto flex-1">
+              {/* Staff Type Selector */}
+              <div className="bg-sky-50 border border-sky-200 p-3 rounded flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <label className="block font-bold text-[#0B1B3D]">
+                    Staff Category *
+                  </label>
+                  <p className="text-[11px] text-slate-600">
+                    Choose Teaching Staff (Faculty) or Non-Teaching Staff (Technical, Admin &amp; Library).
+                  </p>
+                </div>
+                <select
+                  value={newFacultyData.staff_type || "teaching"}
+                  onChange={(e) => {
+                    const nextType = e.target.value;
+                    setNewFacultyData((prev) => ({
+                      ...prev,
+                      staff_type: nextType,
+                      department:
+                        nextType === "non_teaching" && prev.department === "Management Studies"
+                          ? "Technical Staff"
+                          : nextType === "teaching" &&
+                            (prev.department === "Technical Staff" ||
+                              prev.department === "Admin & Library" ||
+                              prev.department === "Admin and Library Staff")
+                          ? "Management Studies"
+                          : prev.department,
+                    }));
+                  }}
+                  className="p-2 border border-sky-300 rounded outline-none bg-white font-bold text-[#0B1B3D]"
+                >
+                  <option value="teaching">Teaching Staff (Faculty)</option>
+                  <option value="non_teaching">Non-Teaching Staff</option>
+                </select>
+              </div>
+
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
-                  Faculty Photo (ImgBB API Hosting)
+                  Employee Photo (AWS S3 Hosting)
                 </label>
                 <div className="flex items-center gap-3 p-3 bg-slate-50 border border-dashed border-slate-300 rounded">
                   <div className="w-14 h-14 rounded-full border-2 border-sky-400 bg-white overflow-hidden flex items-center justify-center shrink-0 shadow-xs">
                     {facultyImagePreview || newFacultyData.image_url ? (
                       <img
                         src={facultyImagePreview || newFacultyData.image_url}
-                        alt="Faculty Preview"
+                        alt="Employee Preview"
                         className="w-full h-full object-cover"
                       />
                     ) : (
@@ -3768,7 +4361,7 @@ export default function Admin() {
                     {facultyUploading && (
                       <div className="text-[11px] text-sky-700 font-semibold flex items-center gap-1">
                         <RefreshCw className="w-3 h-3 animate-spin" />
-                        <span>Uploading photo to ImgBB...</span>
+                        <span>Uploading photo to S3...</span>
                       </div>
                     )}
                     {newFacultyData.image_url && !facultyUploading && (
@@ -3791,7 +4384,7 @@ export default function Admin() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
-                    Faculty Name *
+                    Employee Name *
                   </label>
                   <input
                     type="text"
@@ -3803,7 +4396,11 @@ export default function Admin() {
                         name: e.target.value,
                       })
                     }
-                    placeholder="e.g. Dr. A.K. Mohanty"
+                    placeholder={
+                      newFacultyData.staff_type === "non_teaching"
+                        ? "e.g. Mr. Abhina Kumar Sahoo"
+                        : "e.g. Dr. A.K. Mohanty"
+                    }
                     className="w-full p-2 border border-slate-300 rounded outline-none"
                   />
                 </div>
@@ -3821,11 +4418,113 @@ export default function Admin() {
                         designation: e.target.value,
                       })
                     }
-                    placeholder="e.g. Associate Professor"
+                    placeholder={
+                      newFacultyData.staff_type === "non_teaching"
+                        ? "e.g. Librarian / Lab Attender"
+                        : "e.g. Associate Professor"
+                    }
                     className="w-full p-2 border border-slate-300 rounded outline-none"
                   />
                 </div>
               </div>
+
+              {newFacultyData.staff_type === "non_teaching" ? (
+                <>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Section / Wing
+                      </label>
+                      <select
+                        value={newFacultyData.department}
+                        onChange={(e) =>
+                          setNewFacultyData({
+                            ...newFacultyData,
+                            department: e.target.value,
+                          })
+                        }
+                        className="w-full p-2 border border-slate-300 rounded outline-none bg-white"
+                      >
+                        <option value="Technical Staff">Technical Staff</option>
+                        <option value="Admin & Library">Admin &amp; Library</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Father&apos;s Name
+                      </label>
+                      <input
+                        type="text"
+                        value={newFacultyData.father_name}
+                        onChange={(e) =>
+                          setNewFacultyData({
+                            ...newFacultyData,
+                            father_name: e.target.value,
+                          })
+                        }
+                        placeholder="e.g. Bhramarabar Sahoo"
+                        className="w-full p-2 border border-slate-300 rounded outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-3">
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Date of Birth (DOB)
+                      </label>
+                      <input
+                        type="text"
+                        value={newFacultyData.dob}
+                        onChange={(e) =>
+                          setNewFacultyData({
+                            ...newFacultyData,
+                            dob: e.target.value,
+                          })
+                        }
+                        placeholder="e.g. 16/04/1970"
+                        className="w-full p-2 border border-slate-300 rounded outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Appointment Type
+                      </label>
+                      <select
+                        value={newFacultyData.appointment_type || "Regular"}
+                        onChange={(e) =>
+                          setNewFacultyData({
+                            ...newFacultyData,
+                            appointment_type: e.target.value,
+                          })
+                        }
+                        className="w-full p-2 border border-slate-300 rounded outline-none bg-white"
+                      >
+                        <option value="Regular">Regular</option>
+                        <option value="Contract">Contract</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block font-bold text-slate-700 mb-1">
+                        Mobile No
+                      </label>
+                      <input
+                        type="text"
+                        value={newFacultyData.mobile_no}
+                        onChange={(e) =>
+                          setNewFacultyData({
+                            ...newFacultyData,
+                            mobile_no: e.target.value,
+                          })
+                        }
+                        placeholder="e.g. 9778094689"
+                        className="w-full p-2 border border-slate-300 rounded outline-none"
+                      />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -4137,6 +4836,8 @@ export default function Admin() {
                   className="w-full p-2 border border-slate-300 rounded outline-none focus:ring-1 focus:ring-[#0288D1]"
                 />
               </div>
+                </>
+              )}
 
               <div className="flex justify-end gap-2 pt-3 border-t">
                 <button
@@ -4159,8 +4860,8 @@ export default function Admin() {
                   <Check className="w-4 h-4" />
                   <span>
                     {editingFacultyId
-                      ? "Update Faculty Member"
-                      : "Save Faculty Member"}
+                      ? "Update Employee"
+                      : "Save Employee"}
                   </span>
                 </button>
               </div>
@@ -4198,7 +4899,7 @@ export default function Admin() {
                 <strong>Important:</strong> Please upload an image with exact dimensions of <strong>5958px width &times; 1130px height</strong> (Aspect Ratio ~5.27:1).
               </div>
 
-              {/* File input for image (ImgBB API) */}
+              {/* File input for image (AWS S3) */}
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
                   Banner Image (JPG, PNG, WebP) <span className="text-red-500">*</span>
@@ -4215,7 +4916,7 @@ export default function Admin() {
                 {bannerUploading && (
                   <div className="text-xs text-sky-700 font-semibold flex items-center gap-1.5 mt-2">
                     <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                    <span>Uploading banner to ImgBB CDN...</span>
+                    <span>Uploading banner to AWS S3...</span>
                   </div>
                 )}
                 {bannerUploadError && (
@@ -4927,7 +5628,7 @@ export default function Admin() {
                     {recruiterUploading && (
                       <div className="text-[11px] text-sky-700 font-semibold flex items-center gap-1">
                         <RefreshCw className="w-3 h-3 animate-spin" />
-                        <span>Uploading logo to ImgBB...</span>
+                        <span>Uploading logo to S3...</span>
                       </div>
                     )}
                     {newRecruiterData.image_url && !recruiterUploading && (
@@ -5123,7 +5824,7 @@ export default function Admin() {
                   <div className="flex-1">
                     <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded cursor-pointer border border-slate-300 text-xs transition-colors">
                       <Camera className="w-3.5 h-3.5" />
-                      <span>{eventUploading ? "Uploading to ImgBB..." : "Upload Photo"}</span>
+                      <span>{eventUploading ? "Uploading to S3..." : "Upload Photo"}</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -5133,7 +5834,7 @@ export default function Admin() {
                       />
                     </label>
                     <p className="text-[11px] text-slate-400 mt-1">
-                      Recommended: 16:9 ratio, max 5MB (PNG/JPG). Uploads automatically to ImgBB.
+                      Recommended: 16:9 ratio, max 5MB (PNG/JPG). Uploads automatically to AWS S3.
                     </p>
                     {eventUploadError && (
                       <p className="text-[11px] text-red-600 font-semibold mt-1">
@@ -5255,7 +5956,7 @@ export default function Admin() {
                   <div className="flex-1">
                     <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded cursor-pointer border border-slate-300 text-xs transition-colors">
                       <Camera className="w-3.5 h-3.5" />
-                      <span>{alumniUploading ? "Uploading to ImgBB..." : "Upload Photo"}</span>
+                      <span>{alumniUploading ? "Uploading to S3..." : "Upload Photo"}</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -5265,7 +5966,7 @@ export default function Admin() {
                       />
                     </label>
                     <p className="text-[11px] text-slate-400 mt-1">
-                      Recommended: Square portrait, max 5MB. Uploads automatically to ImgBB.
+                      Recommended: Square portrait, max 5MB. Uploads automatically to AWS S3.
                     </p>
                     {alumniUploadError && (
                       <p className="text-[11px] text-red-600 font-semibold mt-1">
@@ -5452,7 +6153,7 @@ export default function Admin() {
                     <div className="flex-1">
                       <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-50 text-slate-700 font-semibold rounded cursor-pointer border border-slate-300 text-xs transition-colors">
                         <UploadCloud className="w-3.5 h-3.5 text-[#0288D1]" />
-                        <span>{galleryUploading ? "Uploading to ImgBB..." : "Select Image File"}</span>
+                        <span>{galleryUploading ? "Uploading to S3..." : "Select Image File"}</span>
                         <input
                           type="file"
                           accept="image/*"
@@ -5670,6 +6371,355 @@ export default function Admin() {
                 Close Viewer
               </button>
             </div>
+          </div>
+        </div>
+      )}
+      {/* MODAL: ADD / EDIT MANAGEMENT COMMITTEE MEMBER */}
+      {newCommitteeModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-md max-w-lg w-full border border-slate-300 shadow-2xl overflow-hidden my-8">
+            <div className="bg-[#0288D1] text-white px-6 py-3 font-bold text-sm flex justify-between items-center">
+              <span className="flex items-center gap-2">
+                <Building2 className="w-4 h-4" />
+                <span>
+                  {editingCommitteeId
+                    ? "Edit Management Committee Member"
+                    : "Add Management Committee Member"}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewCommitteeModal(false);
+                  setEditingCommitteeId(null);
+                  setCommitteeImagePreview("");
+                  setCommitteeUploadError("");
+                }}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveCommitteeMember} className="p-6 space-y-4 text-xs">
+              {/* Photo Upload */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Member Photo
+                </label>
+                <div className="flex items-center gap-4">
+                  <div className="w-16 h-16 rounded-full border-2 border-dashed border-slate-300 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
+                    {committeeImagePreview || newCommitteeData.image_url ? (
+                      <img
+                        src={committeeImagePreview || newCommitteeData.image_url}
+                        alt="Preview"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <Users className="w-6 h-6 text-slate-300" />
+                    )}
+                  </div>
+                  <div className="flex-1">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded cursor-pointer border border-slate-300 text-xs transition-colors">
+                      <Camera className="w-3.5 h-3.5" />
+                      <span>{committeeUploading ? "Uploading photo to S3..." : "Upload Photo"}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={handleCommitteeImageChange}
+                        disabled={committeeUploading}
+                      />
+                    </label>
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      Square portrait, JPG/PNG, max 5MB.
+                    </p>
+                    {committeeUploadError && (
+                      <p className="text-[11px] text-red-600 font-semibold mt-1">
+                        {committeeUploadError}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Name <span className="text-red-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newCommitteeData.name}
+                  onChange={(e) =>
+                    setNewCommitteeData({ ...newCommitteeData, name: e.target.value })
+                  }
+                  placeholder="e.g. Dr. Ramesh Chandra Mishra"
+                  className="w-full p-2 border border-slate-300 rounded outline-none focus:ring-1 focus:ring-[#0288D1]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Designation <span className="text-red-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newCommitteeData.designation}
+                  onChange={(e) =>
+                    setNewCommitteeData({ ...newCommitteeData, designation: e.target.value })
+                  }
+                  placeholder="e.g. Director / Registrar of Cooperative Societies"
+                  className="w-full p-2 border border-slate-300 rounded outline-none focus:ring-1 focus:ring-[#0288D1]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Organization / Address
+                </label>
+                <textarea
+                  rows={2}
+                  value={newCommitteeData.organization || ""}
+                  onChange={(e) =>
+                    setNewCommitteeData({ ...newCommitteeData, organization: e.target.value })
+                  }
+                  placeholder="e.g. Odisha State Cooperative Bank, Bhubaneswar"
+                  className="w-full p-2 border border-slate-300 rounded outline-none focus:ring-1 focus:ring-[#0288D1]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Committee Role <span className="text-red-600">*</span>
+                  </label>
+                  <select
+                    value={newCommitteeData.committee_role}
+                    onChange={(e) =>
+                      setNewCommitteeData({
+                        ...newCommitteeData,
+                        committee_role: e.target.value,
+                      })
+                    }
+                    className="w-full p-2 border border-slate-300 rounded outline-none focus:ring-1 focus:ring-[#0288D1] bg-white font-semibold"
+                  >
+                    <option value="Chairman">Chairman</option>
+                    <option value="Member Convener">Member Convener</option>
+                    <option value="Member Secretary">Member Secretary</option>
+                    <option value="Member">Member</option>
+                    <option value="Special Invitee">Special Invitee</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Order Sequence
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={newCommitteeData.order_seq}
+                    onChange={(e) =>
+                      setNewCommitteeData({
+                        ...newCommitteeData,
+                        order_seq: e.target.value,
+                      })
+                    }
+                    placeholder="e.g. 1"
+                    className="w-full p-2 border border-slate-300 rounded outline-none focus:ring-1 focus:ring-[#0288D1]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNewCommitteeModal(false);
+                    setEditingCommitteeId(null);
+                    setCommitteeImagePreview("");
+                    setCommitteeUploadError("");
+                  }}
+                  className="px-4 py-1.5 border rounded text-slate-700 font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={committeeUploading}
+                  className="px-4 py-1.5 bg-[#0288D1] hover:bg-[#0277bd] text-white font-bold rounded flex items-center gap-1.5 disabled:opacity-50"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>{editingCommitteeId ? "Update Member" : "Save Member"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: POST NEW CAREER / JOB OPENING */}
+      {newCareerModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-md max-w-xl w-full border border-slate-300 shadow-2xl overflow-hidden my-6 max-h-[90vh] flex flex-col">
+            <div className="bg-[#0288D1] text-white px-6 py-3 font-bold text-sm flex justify-between items-center shrink-0">
+              <span className="flex items-center gap-2">
+                <Briefcase className="w-4 h-4" />
+                <span>Post New Job Opening</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setNewCareerModal(false)}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateCareer} className="p-6 space-y-4 text-xs overflow-y-auto flex-1">
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Job Title <span className="text-rose-600">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newCareerData.title}
+                  onChange={(e) =>
+                    setNewCareerData({ ...newCareerData, title: e.target.value })
+                  }
+                  placeholder="e.g. Assistant Professor in Cooperative Management"
+                  className="w-full p-2 border border-slate-300 rounded outline-none focus:ring-1 focus:ring-[#0288D1]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Department
+                  </label>
+                  <input
+                    type="text"
+                    value={newCareerData.department}
+                    onChange={(e) =>
+                      setNewCareerData({ ...newCareerData, department: e.target.value })
+                    }
+                    placeholder="e.g. Management Studies / Library"
+                    className="w-full p-2 border border-slate-300 rounded outline-none focus:ring-1 focus:ring-[#0288D1]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Location
+                  </label>
+                  <input
+                    type="text"
+                    value={newCareerData.location}
+                    onChange={(e) =>
+                      setNewCareerData({ ...newCareerData, location: e.target.value })
+                    }
+                    placeholder="MICM Campus, Bhubaneswar"
+                    className="w-full p-2 border border-slate-300 rounded outline-none focus:ring-1 focus:ring-[#0288D1]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Job Type
+                  </label>
+                  <select
+                    value={newCareerData.job_type}
+                    onChange={(e) =>
+                      setNewCareerData({ ...newCareerData, job_type: e.target.value })
+                    }
+                    className="w-full p-2 border border-slate-300 rounded outline-none bg-white font-semibold"
+                  >
+                    <option value="Full-Time">Full-Time</option>
+                    <option value="Contractual">Contractual</option>
+                    <option value="Visiting / Guest Faculty">Visiting / Guest Faculty</option>
+                    <option value="Part-Time">Part-Time</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Closing Date
+                  </label>
+                  <input
+                    type="text"
+                    value={newCareerData.closing_date}
+                    onChange={(e) =>
+                      setNewCareerData({ ...newCareerData, closing_date: e.target.value })
+                    }
+                    placeholder="e.g. 31 Jan 2027"
+                    className="w-full p-2 border border-slate-300 rounded outline-none focus:ring-1 focus:ring-[#0288D1]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Job Description
+                </label>
+                <textarea
+                  rows={3}
+                  value={newCareerData.description}
+                  onChange={(e) =>
+                    setNewCareerData({ ...newCareerData, description: e.target.value })
+                  }
+                  placeholder="Describe role responsibilities and institutional scope..."
+                  className="w-full p-2 border border-slate-300 rounded outline-none focus:ring-1 focus:ring-[#0288D1]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">
+                  Eligibility &amp; Requirements
+                </label>
+                <textarea
+                  rows={3}
+                  value={newCareerData.requirements}
+                  onChange={(e) =>
+                    setNewCareerData({ ...newCareerData, requirements: e.target.value })
+                  }
+                  placeholder="Qualifications, experience, and skills required..."
+                  className="w-full p-2 border border-slate-300 rounded outline-none focus:ring-1 focus:ring-[#0288D1]"
+                />
+              </div>
+
+              <label className="inline-flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(newCareerData.is_active)}
+                  onChange={(e) =>
+                    setNewCareerData({
+                      ...newCareerData,
+                      is_active: e.target.checked ? 1 : 0,
+                    })
+                  }
+                  className="rounded border-slate-300 text-[#0288D1]"
+                />
+                <span>Active (Visible on Public Careers Page)</span>
+              </label>
+
+              <div className="flex justify-end gap-2 pt-3 border-t">
+                <button
+                  type="button"
+                  onClick={() => setNewCareerModal(false)}
+                  className="px-4 py-1.5 border rounded text-slate-700 font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-1.5 bg-[#0288D1] hover:bg-[#0277bd] text-white font-bold rounded flex items-center gap-1.5"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>Publish Job Opening</span>
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

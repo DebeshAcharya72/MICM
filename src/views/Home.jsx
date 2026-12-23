@@ -195,9 +195,9 @@ export default function Home() {
       ======================================================== */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 space-y-6">
         {/* ======================================================
-            ROW 1 (Top Section): 2 | 3 | 4 | 3 Grid Layout
+            ROW 1 (Top Section): 2 | 8 (Director + 3/5) | 2 Grid Layout
         ====================================================== */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch pt-2">
           {/* Col 1 (Left) col-span-12 lg:col-span-2: Dignitaries (Left) */}
           <div className="col-span-12 lg:col-span-2 space-y-3 order-1 lg:order-none">
             {portalData.dignitaries.left.map((d, idx) => (
@@ -225,96 +225,135 @@ export default function Home() {
             ))}
           </div>
 
-          {/* Col 2 (Middle-Left) col-span-12 lg:col-span-3: Quick Links */}
-          <div className="col-span-12 lg:col-span-3 bg-white border border-slate-200 rounded-md shadow-xs flex flex-col order-3 lg:order-none">
-            <div className="border-b border-slate-200 px-4 py-3 bg-slate-50 flex items-center justify-between">
-              <h3 className="font-serif font-bold text-base text-red-700 tracking-wide flex items-center gap-1.5">
-                <ExternalLink className="w-4 h-4 text-red-700" />
-                <span>Quick Links</span>
-              </h3>
-              <span className="text-[11px] font-bold text-slate-400 uppercase">
-                Portals
-              </span>
-            </div>
-
-            <div className="p-3 divide-y divide-slate-100 max-h-[400px] overflow-y-auto text-xs flex-1">
-              {quickLinks.map((ql, idx) => (
-                <div key={ql.id || idx} className="py-2.5 px-1.5">
-                  <a
-                    href={ql.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between gap-2 text-slate-800 hover:text-[#0288D1] transition-colors group"
-                  >
-                    <span className="flex items-center gap-2 font-medium leading-snug group-hover:underline">
-                      <span className="text-slate-400 font-bold group-hover:text-[#0288D1] shrink-0">
-                        {">"}
-                      </span>
-                      <span>{ql.title}</span>
+          {/* Col 2+3 (Middle Wrapper) col-span-12 lg:col-span-8 */}
+          <div className="col-span-12 lg:col-span-8 space-y-4 order-3 lg:order-none flex flex-col">
+            {/* Director Profile & Message Card */}
+            {(() => {
+              const director = portalData.dignitaries.right[2] || {
+                name: "Dr. Sanjib Kumar Hota",
+                designation: "Director (I/C), MICM Bhubaneswar",
+                image: "/dignitaries/p-kannaiah.jpg",
+              };
+              return (
+                <div className="bg-white border border-slate-200 rounded-md shadow-xs p-4 flex flex-col sm:flex-row items-center sm:items-start gap-4 border-l-4 border-l-[#0288D1]">
+                  <img
+                    src={director.image || "/dignitaries/p-kannaiah.jpg"}
+                    alt={director.name}
+                    className="w-20 h-24 sm:w-24 sm:h-28 object-cover rounded-md border-2 border-amber-400 shrink-0 shadow-xs bg-slate-100"
+                    loading="lazy"
+                  />
+                  <div className="flex-1 text-center sm:text-left">
+                    <span className="inline-block bg-sky-50 text-[#0288D1] border border-sky-200 text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded mb-1.5">
+                      DIRECTOR&apos;S MESSAGE
                     </span>
-                    <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0288D1] shrink-0" />
-                  </a>
-                </div>
-              ))}
-              {quickLinks.length === 0 && (
-                <div className="p-6 text-center text-slate-400 text-xs">
-                  No quick links configured.
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Col 3 (Middle-Right) col-span-12 lg:col-span-4: Announcements */}
-          <div className="col-span-12 lg:col-span-5 bg-white border border-slate-200 rounded-md shadow-xs flex flex-col order-4 lg:order-none">
-            <div className="border-b border-slate-200 px-4 py-3 bg-slate-50 flex items-center justify-between">
-              <h3 className="font-serif font-bold text-base text-red-700 tracking-wide flex items-center gap-1.5">
-                <FileText className="w-4 h-4 text-red-700" />
-                <span>Announcements</span>
-              </h3>
-              <span className="text-[11px] font-bold text-slate-400 uppercase">
-                Circulars
-              </span>
-            </div>
-
-            <div className="p-3 divide-y divide-slate-100 max-h-[400px] overflow-y-auto text-xs flex-1">
-              {(announcements.length > 0 ? announcements : notices).map(
-                (item, idx) => (
-                  <div key={item.id || idx} className="py-2.5 px-1.5 space-y-1">
-                    <a
-                      href={item.pdf_url || item.link || "#"}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-start gap-2 text-slate-800 hover:text-[#0288D1] transition-colors group"
-                    >
-                      <span className="text-slate-400 font-bold group-hover:text-[#0288D1] shrink-0 mt-0.5">
-                        {">"}
-                      </span>
-                      <span className="flex-1 font-semibold leading-snug group-hover:underline">
-                        {item.title}
-                      </span>
-                      <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0288D1] shrink-0 mt-0.5" />
-                    </a>
-                    <div className="pl-4 flex items-center gap-2 text-[10px] text-slate-500">
-                      <Calendar className="w-3 h-3 text-slate-400" />
-                      <span>{item.date}</span>
-                      {Boolean(item.is_new) && (
-                        <span className="bg-red-600 text-white font-bold text-[8px] px-1.5 py-0.2 rounded-xs uppercase">
-                          NEW
-                        </span>
-                      )}
-                    </div>
+                    <h3 className="text-base sm:text-lg font-extrabold text-[#0B1B3D] leading-tight">
+                      {director.name}
+                    </h3>
+                    <p className="text-xs font-bold text-orange-600 mt-0.5">
+                      {director.designation}
+                    </p>
+                    <p className="text-xs sm:text-[13px] text-slate-600 mt-2 leading-relaxed">
+                      Welcome to Madhusudan Institute of Co-operative Management (MICM), Bhubaneswar &mdash; a premier national institute under NCCT, Ministry of Cooperation, Govt. of India. We are committed to developing value-driven leaders and strengthening the cooperative movement through excellence in management education, training, research, and consultancy.
+                    </p>
                   </div>
-                ),
-              )}
-              {announcements.length === 0 && notices.length === 0 && (
-                <div className="p-6 text-center text-slate-400 text-xs">
-                  No active announcements found.
                 </div>
-              )}
+              );
+            })()}
+
+            {/* Inner 2-Column Grid: Quick Links (3) & Announcements (5) */}
+            <div className="grid grid-cols-1 lg:grid-cols-8 gap-4 items-stretch flex-1">
+              {/* Quick Links */}
+              <div className="col-span-1 lg:col-span-3 bg-white border border-slate-200 rounded-md shadow-xs flex flex-col">
+                <div className="border-b border-slate-200 px-4 py-3 bg-slate-50 flex items-center justify-between">
+                  <h3 className="font-serif font-bold text-base text-red-700 tracking-wide flex items-center gap-1.5">
+                    <ExternalLink className="w-4 h-4 text-red-700" />
+                    <span>Quick Links</span>
+                  </h3>
+                  <span className="text-[11px] font-bold text-slate-400 uppercase">
+                    Portals
+                  </span>
+                </div>
+
+                <div className="p-3 divide-y divide-slate-100 max-h-[400px] overflow-y-auto text-xs flex-1">
+                  {quickLinks.map((ql, idx) => (
+                    <div key={ql.id || idx} className="py-2.5 px-1.5">
+                      <a
+                        href={ql.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between gap-2 text-slate-800 hover:text-[#0288D1] transition-colors group"
+                      >
+                        <span className="flex items-center gap-2 font-medium leading-snug group-hover:underline">
+                          <span className="text-slate-400 font-bold group-hover:text-[#0288D1] shrink-0">
+                            {">"}
+                          </span>
+                          <span>{ql.title}</span>
+                        </span>
+                        <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0288D1] shrink-0" />
+                      </a>
+                    </div>
+                  ))}
+                  {quickLinks.length === 0 && (
+                    <div className="p-6 text-center text-slate-400 text-xs">
+                      No quick links configured.
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Announcements */}
+              <div className="col-span-1 lg:col-span-5 bg-white border border-slate-200 rounded-md shadow-xs flex flex-col">
+                <div className="border-b border-slate-200 px-4 py-3 bg-slate-50 flex items-center justify-between">
+                  <h3 className="font-serif font-bold text-base text-red-700 tracking-wide flex items-center gap-1.5">
+                    <FileText className="w-4 h-4 text-red-700" />
+                    <span>Announcements</span>
+                  </h3>
+                  <span className="text-[11px] font-bold text-slate-400 uppercase">
+                    Circulars
+                  </span>
+                </div>
+
+                <div className="p-3 divide-y divide-slate-100 max-h-[400px] overflow-y-auto text-xs flex-1">
+                  {(announcements.length > 0 ? announcements : notices).map(
+                    (item, idx) => (
+                      <div key={item.id || idx} className="py-2.5 px-1.5 space-y-1">
+                        <a
+                          href={item.pdf_url || item.link || "#"}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-start gap-2 text-slate-800 hover:text-[#0288D1] transition-colors group"
+                        >
+                          <span className="text-slate-400 font-bold group-hover:text-[#0288D1] shrink-0 mt-0.5">
+                            {">"}
+                          </span>
+                          <span className="flex-1 font-semibold leading-snug group-hover:underline">
+                            {item.title}
+                          </span>
+                          <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#0288D1] shrink-0 mt-0.5" />
+                        </a>
+                        <div className="pl-4 flex items-center gap-2 text-[10px] text-slate-500">
+                          <Calendar className="w-3 h-3 text-slate-400" />
+                          <span>{item.date}</span>
+                          {Boolean(item.is_new) && (
+                            <span className="bg-red-600 text-white font-bold text-[8px] px-1.5 py-0.2 rounded-xs uppercase">
+                              NEW
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ),
+                  )}
+                  {announcements.length === 0 && notices.length === 0 && (
+                    <div className="p-6 text-center text-slate-400 text-xs">
+                      No active announcements found.
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Col 4 (Right) col-span-12 lg:col-span-3: Dignitaries (Right) */}
+          {/* Col 4 (Right) col-span-12 lg:col-span-2: Dignitaries (Right) */}
           <div className="col-span-12 lg:col-span-2 space-y-3 order-2 lg:order-none">
             {portalData.dignitaries.right.map((d, idx) => (
               <div

@@ -1,491 +1,556 @@
-import mongoose from 'mongoose';
 import crypto from 'crypto';
-import connectToDatabase from './mongoose.js';
+import { pool, query } from './pg.js';
+import { nonTeachingData } from '../data/nonTeachingData.js';
+import { managementCommitteeData } from '../data/managementCommitteeData.js';
 
 function hashPassword(password) {
   return crypto.createHash('sha256').update(password).digest('hex');
 }
 
-// --------------------------------------------------------------------------
-// Mongoose Schemas & Models
-// --------------------------------------------------------------------------
+function toSlug(text, fallbackId = '') {
+  if (text && String(text).trim()) {
+    return String(text)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+  }
+  return fallbackId ? `faculty-${fallbackId}` : '';
+}
 
-const AdminUserSchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  username: { type: String, required: true, unique: true },
-  password_hash: { type: String, required: true },
-  full_name: { type: String, default: 'MICM Portal Administrator' },
-  role: { type: String, default: 'superadmin' },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
+function parsePositiveInt(val) {
+  const num = Number(val);
+  return Number.isInteger(num) && num > 0 ? num : null;
+}
 
-const NoticeSchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  title: { type: String, required: true },
-  category: { type: String, default: 'Admissions' },
-  date: { type: String },
-  link: { type: String, default: '#' },
-  is_new: { type: Number, default: 1 },
-  is_active: { type: Number, default: 1 },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
+function normalizeStringArray(val) {
+  if (Array.isArray(val)) return val.map((item) => String(item).trim()).filter(Boolean);
+  if (typeof val === 'string') return val.split('\n').map((item) => item.trim()).filter(Boolean);
+  return [];
+}
 
-const ApplicationSchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  app_number: { type: String, required: true, unique: true },
-  programme: { type: String, required: true },
-  full_name: { type: String, required: true },
-  gender: { type: String },
-  dob: { type: String },
-  category: { type: String },
-  father_name: { type: String, default: '' },
-  email: { type: String, required: true },
-  phone: { type: String, required: true },
-  address: { type: String },
-  qualification: { type: String },
-  grad_percentage: { type: String },
-  entrance_exam: { type: String },
-  entrance_roll: { type: String, default: '' },
-  entrance_score: { type: String, default: '' },
-  photo_url: { type: String, default: null },
-  signature_url: { type: String, default: null },
-  marksheet_url: { type: String, default: null },
-  documents_status: { type: String, default: 'Verified Online' },
-  status: { type: String, default: 'Submitted' },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
+function normalizePortfolio(val) {
+  if (!Array.isArray(val)) return [];
+  return val
+    .slice(0, 4)
+    .map((item) => ({
+      title: String(item?.title || '').trim(),
+      description: String(item?.description || '').trim(),
+    }))
+    .filter((item) => item.title || item.description);
+}
 
-const EnquirySchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  full_name: { type: String, required: true },
-  email: { type: String, required: true },
-  phone: { type: String, required: true },
-  programme: { type: String },
-  message: { type: String, default: '' },
-  status: { type: String, default: 'New' },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
-
-const GrievanceSchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  tracking_id: { type: String, required: true, unique: true },
-  grievant_type: { type: String },
-  full_name: { type: String, required: true },
-  email: { type: String, required: true },
-  phone: { type: String, required: true },
-  category: { type: String },
-  subject: { type: String, required: true },
-  description: { type: String, required: true },
-  status: { type: String, default: 'Under Review' },
-  resolution_notes: { type: String, default: 'Forwarded to Designated Grievance Officer' },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
-
-const FacultySchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  slug: { type: String },
-  name: { type: String, required: true },
-  designation: { type: String, required: true },
-  department: { type: String, default: 'Management Studies' },
-  qualifications: { type: String },
-  expertise: { type: String },
-  email: { type: String, default: 'micmbbs@gmail.com' },
-  phone: { type: String, default: '+91 674 2562826' },
-  image_url: { type: String, default: null },
-  bio_overview: { type: String, default: '' },
-  badge_role: { type: String, default: 'Post-Graduate & Executive Mentorship' },
-  badge_affiliation: { type: String, default: 'National Council for Cooperative Training (NCCT)' },
-  office_location: { type: String, default: 'Academic Block, MICM Campus, Unit-VIII, Bhubaneswar - 751012' },
-  qualification_desc: { type: String, default: '' },
-  expertise_desc: { type: String, default: '' },
-  portfolio: [
-    {
-      title: { type: String },
-      description: { type: String }
+function parseJsonField(val, fallback) {
+  if (val === null || val === undefined) return fallback;
+  if (typeof val === 'string') {
+    try {
+      return JSON.parse(val);
+    } catch {
+      return fallback;
     }
-  ],
-  research_publications: { type: [String], default: [] },
-  achievements: { type: [String], default: [] },
-  order_seq: { type: Number, default: 9 },
-  created_at: { type: String, default: () => new Date().toISOString() },
-  updated_at: { type: String }
-}, { timestamps: true });
-
-const BannerSchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  image_url: { type: String, required: true },
-  is_active: { type: Number, default: 1 },
-  order_seq: { type: Number, default: 1 },
-  created_at: { type: String, default: () => new Date().toISOString() },
-  updated_at: { type: String }
-}, { timestamps: true });
-
-const DownloadSchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  title: { type: String, required: true },
-  category: { type: String, default: 'General' },
-  file_size: { type: String },
-  upload_date: { type: String },
-  file_type: { type: String, default: 'PDF' },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
-
-const NewsEventSchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  title: { type: String, required: true },
-  category: { type: String },
-  date: { type: String },
-  summary: { type: String },
-  content: { type: String },
-  image_url: { type: String },
-  is_active: { type: Number, default: 1 },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
-
-const TrainingSchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  title: { type: String, required: true },
-  fromDate: { type: String },
-  toDate: { type: String },
-  venue: { type: String, default: 'MICM Campus, Bhubaneswar' },
-  link: { type: String, default: '#' },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
-
-const AnnouncementSchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  title: { type: String, required: true },
-  date: { type: String },
-  pdf_url: { type: String, default: '#' },
-  is_new: { type: Number, default: 1 },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
-
-const PlacementSchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  student_name: { type: String, required: true },
-  company: { type: String, required: true },
-  package: { type: String, required: true },
-  year: { type: String },
-  image_url: { type: String, default: '' },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
-
-const CoopNewsSchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  title: { type: String, required: true },
-  date: { type: String },
-  link: { type: String, default: '#' },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
-
-const QuickLinkSchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  title: { type: String, required: true },
-  url: { type: String, required: true },
-  order: { type: Number, default: 0 },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
-
-const PlacementStatSchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  label: { type: String, required: true },
-  value: { type: String, required: true },
-  subtitle: { type: String, default: '' },
-  icon_name: { type: String, default: 'TrendingUp' },
-  color_theme: { type: String, default: 'emerald' },
-  order: { type: Number, default: 0 },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
-
-const RecruiterSchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  name: { type: String, required: true },
-  category: { type: String, default: 'Cooperative' },
-  note: { type: String, default: '' },
-  image_url: { type: String, default: null },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
-
-const InternshipSchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  org: { type: String, required: true },
-  duration: { type: String, default: '8 Weeks' },
-  location: { type: String, default: 'Bhubaneswar' },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
-
-const CampusEventSchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  title: { type: String, required: true },
-  date: { type: String, required: true },
-  description: { type: String, default: '' },
-  image_url: { type: String, default: null },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
-
-const AlumniSchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  name: { type: String, required: true },
-  batch: { type: String, default: '' },
-  current_role: { type: String, default: '' },
-  company: { type: String, default: '' },
-  image_url: { type: String, default: null },
-  linkedin_url: { type: String, default: '' },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
-
-const AlumniRequestSchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  full_name: { type: String, required: true },
-  batch_year: { type: String, default: '' },
-  programme: { type: String, default: 'MBA' },
-  current_company: { type: String, default: '' },
-  designation: { type: String, default: '' },
-  email: { type: String, default: '' },
-  phone: { type: String, default: '' },
-  city: { type: String, default: '' },
-  message: { type: String, default: '' },
-  image_url: { type: String, default: null },
-  linkedin_url: { type: String, default: '' },
-  status: { type: String, default: 'Pending' },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
-
-const GallerySchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  title: { type: String, required: true },
-  type: { type: String, enum: ['image', 'video'], default: 'image' },
-  url: { type: String, required: true },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
-
-const ReportSchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  registration_number: { type: String, required: true },
-  admission_date: { type: String, required: true },
-  documents: {
-    payment_slips: { type: String, default: '' },
-    tenth_certificate: { type: String, default: '' },
-    tenth_marksheet: { type: String, default: '' },
-    twelfth_certificate: { type: String, default: '' },
-    twelfth_marksheet: { type: String, default: '' },
-    graduation_certificate: { type: String, default: '' },
-    graduation_marksheet: { type: String, default: '' },
-    college_leaving_certificate: { type: String, default: '' },
-    entrance_exam_rank_card: { type: String, default: '' },
-  },
-  status: { type: String, default: 'Submitted' },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
-
-const StudentReportSchema = new mongoose.Schema({
-  id: { type: mongoose.Schema.Types.Mixed },
-  name: { type: String, required: true },
-  email: { type: String, required: true },
-  father_name: { type: String, required: true },
-  permanent_address: { type: String, required: true },
-  current_address: { type: String, required: true },
-  registration_number: { type: String, required: true },
-  admission_date: { type: String, required: true },
-  documents: {
-    payment_slips: { type: String, default: '' },
-    '10th_cert': { type: String, default: '' },
-    '10th_marksheet': { type: String, default: '' },
-    '12th_cert': { type: String, default: '' },
-    '12th_marksheet': { type: String, default: '' },
-    grad_cert: { type: String, default: '' },
-    grad_marksheet: { type: String, default: '' },
-    lc: { type: String, default: '' },
-    rank_card: { type: String, default: '' },
-  },
-  status: { type: String, default: 'Pending' },
-  created_at: { type: String, default: () => new Date().toISOString() }
-}, { timestamps: true });
-
-// Export Models (prevent overwrite in dev)
-export const AdminUser = mongoose.models.AdminUser || mongoose.model('AdminUser', AdminUserSchema);
-export const Notice = mongoose.models.Notice || mongoose.model('Notice', NoticeSchema);
-export const Application = mongoose.models.Application || mongoose.model('Application', ApplicationSchema);
-export const Enquiry = mongoose.models.Enquiry || mongoose.model('Enquiry', EnquirySchema);
-export const Grievance = mongoose.models.Grievance || mongoose.model('Grievance', GrievanceSchema);
-export const Faculty = mongoose.models.Faculty || mongoose.model('Faculty', FacultySchema);
-export const Banner = mongoose.models.Banner || mongoose.model('Banner', BannerSchema);
-export const Download = mongoose.models.Download || mongoose.model('Download', DownloadSchema);
-export const NewsEvent = mongoose.models.NewsEvent || mongoose.model('NewsEvent', NewsEventSchema);
-export const Training = mongoose.models.Training || mongoose.model('Training', TrainingSchema);
-export const Announcement = mongoose.models.Announcement || mongoose.model('Announcement', AnnouncementSchema);
-export const Placement = mongoose.models.Placement || mongoose.model('Placement', PlacementSchema);
-export const CoopNews = mongoose.models.CoopNews || mongoose.model('CoopNews', CoopNewsSchema);
-export const QuickLink = mongoose.models.QuickLink || mongoose.model('QuickLink', QuickLinkSchema);
-export const PlacementStat = mongoose.models.PlacementStat || mongoose.model('PlacementStat', PlacementStatSchema);
-export const Recruiter = mongoose.models.Recruiter || mongoose.model('Recruiter', RecruiterSchema);
-export const Internship = mongoose.models.Internship || mongoose.model('Internship', InternshipSchema);
-export const CampusEvent = mongoose.models.CampusEvent || mongoose.model('CampusEvent', CampusEventSchema);
-export const Alumni = mongoose.models.Alumni || mongoose.model('Alumni', AlumniSchema);
-export const AlumniRequest = mongoose.models.AlumniRequest || mongoose.model('AlumniRequest', AlumniRequestSchema);
-export const Gallery = mongoose.models.Gallery || mongoose.model('Gallery', GallerySchema);
-export const Report = mongoose.models.Report || mongoose.model('Report', ReportSchema);
-export const StudentReport = mongoose.models.StudentReport || mongoose.model('StudentReport', StudentReportSchema);
-
-// --------------------------------------------------------------------------
-// Helpers
-// --------------------------------------------------------------------------
-
-function formatDoc(doc) {
-  if (!doc) return null;
-  const obj = doc.toObject ? doc.toObject({ virtuals: true }) : { ...doc };
-  if (!obj.id && obj._id) {
-    obj.id = obj._id.toString();
   }
-  if (obj._id) {
-    obj._id = obj._id.toString();
-  }
-  return obj;
+  return val;
 }
 
-function formatDocs(docs) {
-  if (!Array.isArray(docs)) return [];
-  return docs.map(formatDoc);
+function formatFacultyRow(row) {
+  if (!row) return null;
+  return {
+    ...row,
+    slug: row.slug || toSlug(row.name, row.id),
+    portfolio: parseJsonField(row.portfolio, []),
+    research_publications: parseJsonField(row.research_publications, []),
+    achievements: parseJsonField(row.achievements, []),
+  };
 }
 
-function buildIdQuery(id) {
-  const queries = [];
-  if (mongoose.Types.ObjectId.isValid(id)) {
-    queries.push({ _id: id });
-  }
-  queries.push({ id: id });
-  const num = Number(id);
-  if (!isNaN(num)) {
-    queries.push({ id: num });
-  }
-  return queries.length === 1 ? queries[0] : { $or: queries };
+function formatTrainingRow(row) {
+  if (!row) return null;
+  const { from_date, to_date, ...rest } = row;
+  return {
+    ...rest,
+    fromDate: from_date ?? row.fromDate ?? '',
+    toDate: to_date ?? row.toDate ?? '',
+  };
 }
 
-async function getNextId(Model) {
-  const last = await Model.findOne().sort({ id: -1 }).select('id').lean();
-  if (last && typeof last.id === 'number') {
-    return last.id + 1;
-  }
-  const count = await Model.countDocuments();
-  return count + 1;
+function formatOrderedRow(row) {
+  if (!row) return null;
+  const { sort_order, ...rest } = row;
+  return {
+    ...rest,
+    order: sort_order ?? row.order ?? 0,
+  };
+}
+
+function formatReportRow(row) {
+  if (!row) return null;
+  return {
+    ...row,
+    documents: parseJsonField(row.documents, {}),
+  };
+}
+
+async function syncSequence(tableName) {
+  await query(
+    `SELECT setval(pg_get_serial_sequence('${tableName}', 'id'), COALESCE((SELECT MAX(id) FROM ${tableName}), 1), (SELECT COUNT(*) > 0 FROM ${tableName}))`
+  );
+}
+
+async function deleteById(tableName, id) {
+  const numId = parsePositiveInt(id);
+  if (!numId) return false;
+  const res = await query(`DELETE FROM ${tableName} WHERE id = $1 RETURNING id`, [numId]);
+  return res.rowCount > 0;
 }
 
 // --------------------------------------------------------------------------
-// Database Query Engine & Methods (Identical signatures and return formats)
+// Schema Creation & Default Admin Bootstrap
+// --------------------------------------------------------------------------
+
+const CREATE_TABLES_SQL = `
+  CREATE TABLE IF NOT EXISTS admin_users (
+    id SERIAL PRIMARY KEY,
+    username TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    full_name TEXT DEFAULT 'MICM Portal Administrator',
+    role TEXT DEFAULT 'superadmin',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS notices (
+    id SERIAL PRIMARY KEY,
+    title TEXT NOT NULL,
+    category TEXT DEFAULT 'Admissions',
+    date TEXT,
+    link TEXT DEFAULT '#',
+    is_new INTEGER DEFAULT 1,
+    is_active INTEGER DEFAULT 1,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS applications (
+    id SERIAL PRIMARY KEY,
+    app_number TEXT UNIQUE NOT NULL,
+    programme TEXT NOT NULL,
+    full_name TEXT NOT NULL,
+    gender TEXT,
+    dob TEXT,
+    category TEXT,
+    father_name TEXT DEFAULT '',
+    email TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    address TEXT,
+    qualification TEXT,
+    grad_percentage TEXT,
+    entrance_exam TEXT,
+    entrance_roll TEXT DEFAULT '',
+    entrance_score TEXT DEFAULT '',
+    photo_url TEXT,
+    signature_url TEXT,
+    marksheet_url TEXT,
+    documents_status TEXT DEFAULT 'Verified Online',
+    status TEXT DEFAULT 'Submitted',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS enquiries (
+    id SERIAL PRIMARY KEY,
+    full_name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    programme TEXT,
+    message TEXT DEFAULT '',
+    status TEXT DEFAULT 'New',
+    created_at TEXT NOT NULL,
+    updated_at TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS grievances (
+    id SERIAL PRIMARY KEY,
+    tracking_id TEXT UNIQUE NOT NULL,
+    grievant_type TEXT,
+    full_name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    category TEXT,
+    subject TEXT NOT NULL,
+    description TEXT NOT NULL,
+    status TEXT DEFAULT 'Under Review',
+    resolution_notes TEXT DEFAULT 'Forwarded to Designated Grievance Officer',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS faculty (
+    id SERIAL PRIMARY KEY,
+    slug TEXT,
+    name TEXT NOT NULL,
+    designation TEXT NOT NULL,
+    department TEXT DEFAULT 'Management Studies',
+    qualifications TEXT,
+    expertise TEXT,
+    email TEXT DEFAULT 'micmbbs@gmail.com',
+    phone TEXT DEFAULT '+91 674 2562826',
+    image_url TEXT,
+    staff_type TEXT DEFAULT 'teaching',
+    father_name TEXT DEFAULT '',
+    dob TEXT DEFAULT '',
+    appointment_type TEXT DEFAULT '',
+    mobile_no TEXT DEFAULT '',
+    bio_overview TEXT DEFAULT '',
+    badge_role TEXT DEFAULT 'Post-Graduate & Executive Mentorship',
+    badge_affiliation TEXT DEFAULT 'National Council for Cooperative Training (NCCT)',
+    office_location TEXT DEFAULT 'Academic Block, MICM Campus, Unit-VIII, Bhubaneswar - 751012',
+    qualification_desc TEXT DEFAULT '',
+    expertise_desc TEXT DEFAULT '',
+    portfolio JSONB DEFAULT '[]'::jsonb,
+    research_publications JSONB DEFAULT '[]'::jsonb,
+    achievements JSONB DEFAULT '[]'::jsonb,
+    order_seq INTEGER DEFAULT 9,
+    created_at TEXT NOT NULL,
+    updated_at TEXT
+  );
+
+  ALTER TABLE faculty ADD COLUMN IF NOT EXISTS staff_type TEXT DEFAULT 'teaching';
+  ALTER TABLE faculty ADD COLUMN IF NOT EXISTS father_name TEXT DEFAULT '';
+  ALTER TABLE faculty ADD COLUMN IF NOT EXISTS dob TEXT DEFAULT '';
+  ALTER TABLE faculty ADD COLUMN IF NOT EXISTS appointment_type TEXT DEFAULT '';
+  ALTER TABLE faculty ADD COLUMN IF NOT EXISTS mobile_no TEXT DEFAULT '';
+  ALTER TABLE faculty ADD COLUMN IF NOT EXISTS bio_overview TEXT DEFAULT '';
+  ALTER TABLE faculty ADD COLUMN IF NOT EXISTS badge_role TEXT DEFAULT 'Post-Graduate & Executive Mentorship';
+  ALTER TABLE faculty ADD COLUMN IF NOT EXISTS badge_affiliation TEXT DEFAULT 'National Council for Cooperative Training (NCCT)';
+  ALTER TABLE faculty ADD COLUMN IF NOT EXISTS office_location TEXT DEFAULT 'Academic Block, MICM Campus, Unit-VIII, Bhubaneswar - 751012';
+  ALTER TABLE faculty ADD COLUMN IF NOT EXISTS qualification_desc TEXT DEFAULT '';
+  ALTER TABLE faculty ADD COLUMN IF NOT EXISTS expertise_desc TEXT DEFAULT '';
+  ALTER TABLE faculty ADD COLUMN IF NOT EXISTS portfolio JSONB DEFAULT '[]'::jsonb;
+  ALTER TABLE faculty ADD COLUMN IF NOT EXISTS research_publications JSONB DEFAULT '[]'::jsonb;
+  ALTER TABLE faculty ADD COLUMN IF NOT EXISTS achievements JSONB DEFAULT '[]'::jsonb;
+
+  CREATE TABLE IF NOT EXISTS banners (
+    id SERIAL PRIMARY KEY,
+    image_url TEXT NOT NULL,
+    is_active INTEGER DEFAULT 1,
+    order_seq INTEGER DEFAULT 1,
+    created_at TEXT NOT NULL,
+    updated_at TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS downloads (
+    id SERIAL PRIMARY KEY,
+    title TEXT NOT NULL,
+    category TEXT DEFAULT 'General',
+    file_size TEXT,
+    upload_date TEXT,
+    file_type TEXT DEFAULT 'PDF',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS news_events (
+    id SERIAL PRIMARY KEY,
+    title TEXT NOT NULL,
+    category TEXT,
+    date TEXT,
+    summary TEXT,
+    content TEXT,
+    image_url TEXT,
+    is_active INTEGER DEFAULT 1,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS trainings (
+    id SERIAL PRIMARY KEY,
+    title TEXT NOT NULL,
+    from_date TEXT DEFAULT '',
+    to_date TEXT DEFAULT '',
+    venue TEXT DEFAULT 'MICM Campus, Bhubaneswar',
+    link TEXT DEFAULT '#',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS announcements (
+    id SERIAL PRIMARY KEY,
+    title TEXT NOT NULL,
+    date TEXT,
+    pdf_url TEXT DEFAULT '#',
+    is_new INTEGER DEFAULT 1,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS placements (
+    id SERIAL PRIMARY KEY,
+    student_name TEXT NOT NULL,
+    company TEXT NOT NULL,
+    package TEXT NOT NULL,
+    year TEXT,
+    image_url TEXT DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS coop_news (
+    id SERIAL PRIMARY KEY,
+    title TEXT NOT NULL,
+    date TEXT,
+    link TEXT DEFAULT '#',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS quick_links (
+    id SERIAL PRIMARY KEY,
+    title TEXT NOT NULL,
+    url TEXT NOT NULL,
+    sort_order INTEGER DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS placement_stats (
+    id SERIAL PRIMARY KEY,
+    label TEXT NOT NULL,
+    value TEXT NOT NULL,
+    subtitle TEXT DEFAULT '',
+    icon_name TEXT DEFAULT 'TrendingUp',
+    color_theme TEXT DEFAULT 'emerald',
+    sort_order INTEGER DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS recruiters (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    category TEXT DEFAULT 'Cooperative',
+    note TEXT DEFAULT '',
+    image_url TEXT,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS internships (
+    id SERIAL PRIMARY KEY,
+    org TEXT NOT NULL,
+    duration TEXT DEFAULT '8 Weeks',
+    location TEXT DEFAULT 'Bhubaneswar',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS campus_events (
+    id SERIAL PRIMARY KEY,
+    title TEXT NOT NULL,
+    date TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    image_url TEXT,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS alumni (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    batch TEXT DEFAULT '',
+    "current_role" TEXT DEFAULT '',
+    company TEXT DEFAULT '',
+    image_url TEXT,
+    linkedin_url TEXT DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS alumni_requests (
+    id SERIAL PRIMARY KEY,
+    full_name TEXT NOT NULL,
+    batch_year TEXT DEFAULT '',
+    programme TEXT DEFAULT 'MBA',
+    current_company TEXT DEFAULT '',
+    designation TEXT DEFAULT '',
+    email TEXT DEFAULT '',
+    phone TEXT DEFAULT '',
+    city TEXT DEFAULT '',
+    message TEXT DEFAULT '',
+    image_url TEXT,
+    linkedin_url TEXT DEFAULT '',
+    status TEXT DEFAULT 'Pending',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS gallery (
+    id SERIAL PRIMARY KEY,
+    title TEXT NOT NULL,
+    type TEXT DEFAULT 'image',
+    url TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS reports (
+    id SERIAL PRIMARY KEY,
+    registration_number TEXT NOT NULL,
+    admission_date TEXT NOT NULL,
+    documents JSONB DEFAULT '{}'::jsonb,
+    status TEXT DEFAULT 'Submitted',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS student_reports (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    father_name TEXT NOT NULL,
+    permanent_address TEXT NOT NULL,
+    current_address TEXT NOT NULL,
+    registration_number TEXT NOT NULL,
+    admission_date TEXT NOT NULL,
+    documents JSONB DEFAULT '{}'::jsonb,
+    status TEXT DEFAULT 'Pending',
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS management_committee (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    designation TEXT NOT NULL DEFAULT '',
+    organization TEXT NOT NULL DEFAULT '',
+    committee_role TEXT NOT NULL DEFAULT 'Member',
+    image_url TEXT,
+    order_seq INTEGER DEFAULT 99,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS careers (
+    id SERIAL PRIMARY KEY,
+    title TEXT NOT NULL,
+    department TEXT DEFAULT '',
+    location TEXT DEFAULT 'MICM Campus, Bhubaneswar',
+    job_type TEXT DEFAULT 'Full-Time',
+    description TEXT DEFAULT '',
+    requirements TEXT DEFAULT '',
+    closing_date TEXT DEFAULT '',
+    is_active INTEGER DEFAULT 1,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS career_applications (
+    id SERIAL PRIMARY KEY,
+    career_id INTEGER REFERENCES careers(id) ON DELETE SET NULL,
+    job_title TEXT DEFAULT '',
+    full_name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    qualification TEXT DEFAULT '',
+    experience TEXT DEFAULT '',
+    resume_url TEXT DEFAULT '',
+    cover_letter TEXT DEFAULT '',
+    status TEXT DEFAULT 'Submitted',
+    created_at TEXT NOT NULL
+  );
+`;
+
+const globalForInit = globalThis;
+
+export async function initDatabase() {
+  if (!globalForInit.pgInitPromise) {
+    globalForInit.pgInitPromise = (async () => {
+      await pool.query(CREATE_TABLES_SQL);
+      await pool.query(
+        "ALTER TABLE management_committee ADD COLUMN IF NOT EXISTS organization TEXT NOT NULL DEFAULT ''"
+      );
+
+      const { rows } = await pool.query('SELECT COUNT(*)::int AS cnt FROM admin_users');
+      if (rows[0].cnt === 0) {
+        await pool.query(
+          `INSERT INTO admin_users (username, password_hash, full_name, role, created_at)
+           VALUES ($1, $2, $3, $4, $5)
+           ON CONFLICT (username) DO NOTHING`,
+          [
+            'admin',
+            hashPassword('admin@micm2026'),
+            'MICM Portal Administrator',
+            'superadmin',
+            new Date().toISOString(),
+          ]
+        );
+      }
+
+      const { rows: ntRows } = await pool.query(
+        "SELECT COUNT(*)::int AS cnt FROM faculty WHERE staff_type = 'non_teaching'"
+      );
+      if (ntRows[0].cnt === 0) {
+        const now = new Date().toISOString();
+        for (const emp of nonTeachingData) {
+          await pool.query(
+            `INSERT INTO faculty (
+              slug, name, designation, department, staff_type,
+              father_name, dob, appointment_type, mobile_no,
+              phone, image_url, order_seq, created_at
+            ) VALUES ($1, $2, $3, $4, 'non_teaching', $5, $6, $7, $8, $8, $9, $10, $11)`,
+            [
+              toSlug(emp.name),
+              emp.name,
+              emp.designation,
+              emp.department,
+              emp.father_name || '',
+              emp.dob || '',
+              emp.appointment_type || 'Regular',
+              emp.mobile_no || '',
+              emp.image_url || null,
+              emp.order_seq ?? 99,
+              now,
+            ]
+          );
+        }
+      }
+
+      const { rows: mcRows } = await pool.query(
+        'SELECT COUNT(*)::int AS cnt FROM management_committee'
+      );
+      if (mcRows[0].cnt === 0) {
+        const now = new Date().toISOString();
+        for (const member of managementCommitteeData) {
+          await pool.query(
+            `INSERT INTO management_committee (
+              name, designation, organization, committee_role, image_url, order_seq, created_at
+            ) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+            [
+              member.name,
+              member.designation || '',
+              member.organization || '',
+              member.committee_role || 'Member',
+              member.image_url || null,
+              member.order_seq ?? 99,
+              now,
+            ]
+          );
+        }
+      }
+    })().catch((err) => {
+      globalForInit.pgInitPromise = null;
+      throw err;
+    });
+  }
+  return globalForInit.pgInitPromise;
+}
+
+// --------------------------------------------------------------------------
+// PostgreSQL Database Query Engine (Matches existing API surface & return shapes)
 // --------------------------------------------------------------------------
 
 export const db = {
-  // Generic collection lookup mapping
-  _getModel: (collection) => {
-    switch (collection) {
-      case 'admin_users': return AdminUser;
-      case 'notices': return Notice;
-      case 'applications': return Application;
-      case 'enquiries': return Enquiry;
-      case 'grievances': return Grievance;
-      case 'faculty': return Faculty;
-      case 'banners': return Banner;
-      case 'downloads': return Download;
-      case 'news_events': return NewsEvent;
-      case 'trainings': return Training;
-      case 'announcements': return Announcement;
-      case 'placements': return Placement;
-      case 'coop_news': return CoopNews;
-      case 'quick_links': return QuickLink;
-      case 'placement_stats': return PlacementStat;
-      case 'recruiters': return Recruiter;
-      case 'internships': return Internship;
-      case 'campus_events': return CampusEvent;
-      case 'alumni': return Alumni;
-      case 'alumni_requests': return AlumniRequest;
-      case 'gallery': return Gallery;
-      case 'reports': return Report;
-      case 'student_reports': return StudentReport;
-      default: return null;
-    }
-  },
-
-  query: {
-    find: async (collection, filter = {}, { sort, limit, skip = 0 } = {}) => {
-      await connectToDatabase();
-      const Model = db._getModel(collection);
-      if (!Model) return [];
-      let q = Model.find(filter).skip(skip);
-      if (sort) q = q.sort(sort);
-      if (limit) q = q.limit(limit);
-      const docs = await q.lean();
-      return formatDocs(docs);
-    },
-    findOne: async (collection, filter = {}) => {
-      await connectToDatabase();
-      const Model = db._getModel(collection);
-      if (!Model) return null;
-      const doc = await Model.findOne(filter).lean();
-      return formatDoc(doc);
-    },
-    findById: async (collection, id) => {
-      await connectToDatabase();
-      const Model = db._getModel(collection);
-      if (!Model) return null;
-      const doc = await Model.findOne(buildIdQuery(id)).lean();
-      return formatDoc(doc);
-    },
-    insert: async (collection, document) => {
-      await connectToDatabase();
-      const Model = db._getModel(collection);
-      if (!Model) return null;
-      const id = document.id || (await getNextId(Model));
-      const created = await Model.create({
-        ...document,
-        id,
-        created_at: document.created_at || new Date().toISOString()
-      });
-      return formatDoc(created);
-    },
-    update: async (collection, id, updates) => {
-      await connectToDatabase();
-      const Model = db._getModel(collection);
-      if (!Model) return null;
-      const updated = await Model.findOneAndUpdate(
-        buildIdQuery(id),
-        { ...updates, updated_at: new Date().toISOString() },
-        { new: true }
-      ).lean();
-      return formatDoc(updated);
-    },
-    delete: async (collection, id) => {
-      await connectToDatabase();
-      const Model = db._getModel(collection);
-      if (!Model) return false;
-      const res = await Model.findOneAndDelete(buildIdQuery(id));
-      return !!res;
-    },
-    count: async (collection, filter = {}) => {
-      await connectToDatabase();
-      const Model = db._getModel(collection);
-      if (!Model) return 0;
-      return await Model.countDocuments(filter);
-    }
-  },
+  init: initDatabase,
 
   // Authentication
   authenticateAdmin: async (username, password) => {
-    await connectToDatabase();
+    await initDatabase();
     const hash = hashPassword(password);
-    const user = await AdminUser.findOne({ username, password_hash: hash }).lean();
-    if (!user) return null;
-    const userId = user.id || user._id.toString();
-    const token = `micm_admin_token_${userId}_${Math.floor(100000 + Math.random() * 900000)}`;
+    const { rows } = await query(
+      `SELECT id, username, full_name, role
+       FROM admin_users
+       WHERE username = $1 AND password_hash = $2
+       LIMIT 1`,
+      [username, hash]
+    );
+    if (rows.length === 0) return null;
+    const user = rows[0];
+    const token = `micm_admin_token_${user.id}_${Math.floor(100000 + Math.random() * 900000)}`;
     return {
       access_token: token,
       token_type: 'bearer',
       user: {
-        id: userId,
+        id: user.id,
         username: user.username,
         full_name: user.full_name,
-        role: user.role
-      }
+        role: user.role,
+      },
     };
   },
 
@@ -497,1022 +562,1237 @@ export const db = {
 
   // Notices
   getNotices: async (activeOnly = true) => {
-    await connectToDatabase();
-    const query = activeOnly ? { is_active: { $ne: 0 } } : {};
-    const docs = await Notice.find(query).sort({ created_at: -1, _id: -1 }).lean();
-    return formatDocs(docs);
+    await initDatabase();
+    const sql = activeOnly
+      ? 'SELECT * FROM notices WHERE COALESCE(is_active, 1) <> 0 ORDER BY created_at DESC, id DESC'
+      : 'SELECT * FROM notices ORDER BY created_at DESC, id DESC';
+    const { rows } = await query(sql);
+    return rows;
   },
 
   createNotice: async (notice) => {
-    await connectToDatabase();
-    const id = notice.id || (await getNextId(Notice));
+    await initDatabase();
     const now = new Date();
-    const dateStr = notice.date || now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
-    const created = await Notice.create({
-      id,
-      title: notice.title,
-      category: notice.category || 'Admissions',
-      date: dateStr,
-      link: notice.link || '#',
-      is_new: notice.is_new !== undefined ? Number(notice.is_new) : 1,
-      is_active: 1,
-      created_at: new Date().toISOString()
-    });
-    return formatDoc(created);
+    const dateStr =
+      notice.date ||
+      now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
+    const createdAt = new Date().toISOString();
+    const explicitId = parsePositiveInt(notice.id);
+    if (explicitId) {
+      const { rows } = await query(
+        `INSERT INTO notices (id, title, category, date, link, is_new, is_active, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, 1, $7)
+         RETURNING *`,
+        [
+          explicitId,
+          notice.title,
+          notice.category || 'Admissions',
+          dateStr,
+          notice.link || '#',
+          notice.is_new !== undefined ? Number(notice.is_new) : 1,
+          createdAt,
+        ]
+      );
+      await syncSequence('notices');
+      return rows[0];
+    }
+    const { rows } = await query(
+      `INSERT INTO notices (title, category, date, link, is_new, is_active, created_at)
+       VALUES ($1, $2, $3, $4, $5, 1, $6)
+       RETURNING *`,
+      [
+        notice.title,
+        notice.category || 'Admissions',
+        dateStr,
+        notice.link || '#',
+        notice.is_new !== undefined ? Number(notice.is_new) : 1,
+        createdAt,
+      ]
+    );
+    return rows[0];
   },
 
   deleteNotice: async (id) => {
-    await connectToDatabase();
-    const res = await Notice.findOneAndDelete(buildIdQuery(id));
-    return !!res;
+    await initDatabase();
+    return deleteById('notices', id);
   },
 
   // Applications
   getApplications: async () => {
-    await connectToDatabase();
-    const docs = await Application.find().sort({ created_at: -1, _id: -1 }).lean();
-    return formatDocs(docs);
+    await initDatabase();
+    const { rows } = await query('SELECT * FROM applications ORDER BY created_at DESC, id DESC');
+    return rows;
   },
 
   getApplicationByNumber: async (appNumber) => {
-    await connectToDatabase();
-    const doc = await Application.findOne({ app_number: appNumber }).lean();
-    return formatDoc(doc);
+    await initDatabase();
+    const { rows } = await query('SELECT * FROM applications WHERE app_number = $1 LIMIT 1', [appNumber]);
+    return rows[0] || null;
   },
 
   createApplication: async (app) => {
-    await connectToDatabase();
-    const id = app.id || (await getNextId(Application));
+    await initDatabase();
     const year = new Date().getFullYear();
     const random = Math.floor(10000 + Math.random() * 90000);
     const appNumber = app.app_number || `MICM-${year}-${random}`;
+    const createdAt = new Date().toISOString();
 
-    const created = await Application.create({
-      id,
-      app_number: appNumber,
-      programme: app.programme,
-      full_name: app.full_name,
-      gender: app.gender,
-      dob: app.dob,
-      category: app.category,
-      father_name: app.father_name || '',
-      email: app.email,
-      phone: app.phone,
-      address: app.address,
-      qualification: app.qualification,
-      grad_percentage: app.grad_percentage,
-      entrance_exam: app.entrance_exam,
-      entrance_roll: app.entrance_roll || '',
-      entrance_score: app.entrance_score || '',
-      photo_url: app.photo_url || null,
-      signature_url: app.signature_url || null,
-      marksheet_url: app.marksheet_url || null,
-      documents_status: 'Verified Online',
-      status: 'Submitted',
-      created_at: new Date().toISOString()
-    });
-    return formatDoc(created);
+    const { rows } = await query(
+      `INSERT INTO applications (
+        app_number, programme, full_name, gender, dob, category, father_name,
+        email, phone, address, qualification, grad_percentage, entrance_exam,
+        entrance_roll, entrance_score, photo_url, signature_url, marksheet_url,
+        documents_status, status, created_at
+      ) VALUES (
+        $1, $2, $3, $4, $5, $6, $7,
+        $8, $9, $10, $11, $12, $13,
+        $14, $15, $16, $17, $18,
+        'Verified Online', 'Submitted', $19
+      ) RETURNING *`,
+      [
+        appNumber,
+        app.programme,
+        app.full_name,
+        app.gender || null,
+        app.dob || null,
+        app.category || null,
+        app.father_name || '',
+        app.email,
+        app.phone,
+        app.address || null,
+        app.qualification || null,
+        app.grad_percentage || null,
+        app.entrance_exam || null,
+        app.entrance_roll || '',
+        app.entrance_score || '',
+        app.photo_url || null,
+        app.signature_url || null,
+        app.marksheet_url || null,
+        createdAt,
+      ]
+    );
+    return rows[0];
   },
 
   // Enquiries
   getEnquiries: async () => {
-    await connectToDatabase();
-    const docs = await Enquiry.find().sort({ created_at: -1, _id: -1 }).lean();
-    return formatDocs(docs);
+    await initDatabase();
+    const { rows } = await query('SELECT * FROM enquiries ORDER BY created_at DESC, id DESC');
+    return rows;
   },
 
   createEnquiry: async (enq) => {
-    await connectToDatabase();
-    const id = enq.id || (await getNextId(Enquiry));
-    const created = await Enquiry.create({
-      id,
-      full_name: enq.full_name,
-      email: enq.email,
-      phone: enq.phone,
-      programme: enq.programme,
-      message: enq.message || '',
-      status: 'New',
-      created_at: new Date().toISOString()
-    });
-    return formatDoc(created);
+    await initDatabase();
+    const createdAt = new Date().toISOString();
+    const { rows } = await query(
+      `INSERT INTO enquiries (full_name, email, phone, programme, message, status, created_at)
+       VALUES ($1, $2, $3, $4, $5, 'New', $6)
+       RETURNING *`,
+      [enq.full_name, enq.email, enq.phone, enq.programme || null, enq.message || '', createdAt]
+    );
+    return rows[0];
   },
 
   updateEnquiryStatus: async (id, status) => {
-    await connectToDatabase();
-    const updated = await Enquiry.findOneAndUpdate(
-      buildIdQuery(id),
-      { status, updated_at: new Date().toISOString() },
-      { new: true }
-    ).lean();
-    return formatDoc(updated);
+    await initDatabase();
+    const numId = parsePositiveInt(id);
+    if (!numId) return null;
+    const { rows } = await query(
+      'UPDATE enquiries SET status = $1, updated_at = $2 WHERE id = $3 RETURNING *',
+      [status, new Date().toISOString(), numId]
+    );
+    return rows[0] || null;
   },
 
   // Grievances
   getGrievances: async () => {
-    await connectToDatabase();
-    const docs = await Grievance.find().sort({ created_at: -1, _id: -1 }).lean();
-    return formatDocs(docs);
+    await initDatabase();
+    const { rows } = await query('SELECT * FROM grievances ORDER BY created_at DESC, id DESC');
+    return rows;
   },
 
   trackGrievance: async (trackingId) => {
-    await connectToDatabase();
-    const doc = await Grievance.findOne({ tracking_id: trackingId }).lean();
-    return formatDoc(doc);
+    await initDatabase();
+    const { rows } = await query('SELECT * FROM grievances WHERE tracking_id = $1 LIMIT 1', [trackingId]);
+    return rows[0] || null;
   },
 
   createGrievance: async (grv) => {
-    await connectToDatabase();
-    const id = grv.id || (await getNextId(Grievance));
+    await initDatabase();
     const year = new Date().getFullYear();
     const random = Math.floor(1000 + Math.random() * 9000);
     const trackingId = grv.tracking_id || `GRV-${year}-${random}`;
+    const createdAt = new Date().toISOString();
 
-    const created = await Grievance.create({
-      id,
-      tracking_id: trackingId,
-      grievant_type: grv.grievant_type,
-      full_name: grv.full_name,
-      email: grv.email,
-      phone: grv.phone,
-      category: grv.category,
-      subject: grv.subject,
-      description: grv.description,
-      status: 'Under Review',
-      resolution_notes: 'Forwarded to Designated Grievance Officer',
-      created_at: new Date().toISOString()
-    });
-    return formatDoc(created);
+    const { rows } = await query(
+      `INSERT INTO grievances (
+        tracking_id, grievant_type, full_name, email, phone, category,
+        subject, description, status, resolution_notes, created_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'Under Review', 'Forwarded to Designated Grievance Officer', $9)
+      RETURNING *`,
+      [
+        trackingId,
+        grv.grievant_type || null,
+        grv.full_name,
+        grv.email,
+        grv.phone,
+        grv.category || null,
+        grv.subject,
+        grv.description,
+        createdAt,
+      ]
+    );
+    return rows[0];
   },
 
   // Faculty
   getFaculty: async () => {
-    await connectToDatabase();
-    const docs = await Faculty.find().sort({ order_seq: 1, id: 1 }).lean();
-    return formatDocs(docs).map(f => ({
-      ...f,
-      slug: f.slug || (f.name ? f.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') : `faculty-${f.id}`)
-    }));
+    await initDatabase();
+    const { rows } = await query('SELECT * FROM faculty ORDER BY order_seq ASC, id ASC');
+    return rows.map(formatFacultyRow);
   },
 
   getFacultyMember: async (idOrSlug) => {
-    await connectToDatabase();
+    await initDatabase();
     if (!idOrSlug) return null;
     const clean = String(idOrSlug).trim().toLowerCase();
-    const isNum = !isNaN(Number(clean));
+    const numId = parsePositiveInt(clean);
 
-    // Try finding by slug or id in MongoDB
-    const query = {
-      $or: [
-        { slug: clean },
-        { id: clean },
-        ...(isNum ? [{ id: Number(clean) }] : [])
-      ]
-    };
-    let doc = await Faculty.findOne(query).lean();
-    if (doc) {
-      const res = formatDoc(doc);
-      if (!res.slug && res.name) {
-        res.slug = res.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-      }
-      return res;
+    let rows = [];
+    if (numId) {
+      ({ rows } = await query(
+        'SELECT * FROM faculty WHERE id = $1 OR LOWER(slug) = $2 LIMIT 1',
+        [numId, clean]
+      ));
+    } else {
+      ({ rows } = await query(
+        'SELECT * FROM faculty WHERE LOWER(slug) = $1 LIMIT 1',
+        [clean]
+      ));
     }
 
-    // Fallback: check all faculty docs if name slug matches
-    const all = await Faculty.find().lean();
-    for (const f of all) {
-      const autoSlug = (f.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-      if (f.slug === clean || String(f.id) === clean || autoSlug === clean) {
-        const res = formatDoc(f);
-        if (!res.slug) res.slug = autoSlug;
-        return res;
+    if (rows.length > 0) {
+      return formatFacultyRow(rows[0]);
+    }
+
+    // Fallback: match slugified name across faculty records
+    const all = await query('SELECT * FROM faculty ORDER BY order_seq ASC, id ASC');
+    for (const row of all.rows) {
+      const formatted = formatFacultyRow(row);
+      if (formatted.slug === clean || String(formatted.id) === clean || toSlug(formatted.name) === clean) {
+        return formatted;
       }
     }
     return null;
   },
 
   createFaculty: async (fac) => {
-    await connectToDatabase();
-    const id = fac.id || (await getNextId(Faculty));
-    const autoSlug = fac.slug || (fac.name ? fac.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') : `faculty-${id}`);
-    const normalizeList = (val) => {
-      if (Array.isArray(val)) return val.map((item) => String(item).trim()).filter(Boolean);
-      if (typeof val === 'string') return val.split('\n').map((item) => item.trim()).filter(Boolean);
-      return [];
-    };
-    const normalizePortfolio = (val) => {
-      if (!Array.isArray(val)) return [];
-      return val
-        .slice(0, 4)
-        .map((item) => ({
-          title: String(item?.title || '').trim(),
-          description: String(item?.description || '').trim()
-        }))
-        .filter((item) => item.title || item.description);
-    };
-    const created = await Faculty.create({
-      id,
-      slug: autoSlug,
-      name: fac.name,
-      designation: fac.designation,
-      department: fac.department || 'Management Studies',
-      qualifications: fac.qualifications,
-      expertise: fac.expertise,
-      email: fac.email || 'micmbbs@gmail.com',
-      phone: fac.phone || '+91 674 2562826',
-      image_url: fac.image_url || null,
-      bio_overview: fac.bio_overview ?? fac.bio ?? '',
-      badge_role: fac.badge_role || 'Post-Graduate & Executive Mentorship',
-      badge_affiliation: fac.badge_affiliation || 'National Council for Cooperative Training (NCCT)',
-      office_location: fac.office_location || 'Academic Block, MICM Campus, Unit-VIII, Bhubaneswar - 751012',
-      qualification_desc: fac.qualification_desc || '',
-      expertise_desc: fac.expertise_desc || '',
-      portfolio: normalizePortfolio(fac.portfolio),
-      research_publications: normalizeList(fac.research_publications),
-      achievements: normalizeList(fac.achievements),
-      order_seq: fac.order_seq !== undefined ? Number(fac.order_seq) : 9,
-      created_at: new Date().toISOString()
-    });
-    return formatDoc(created);
+    await initDatabase();
+    const createdAt = new Date().toISOString();
+    const autoSlug = fac.slug || toSlug(fac.name);
+    const portfolioJson = JSON.stringify(normalizePortfolio(fac.portfolio));
+    const researchJson = JSON.stringify(normalizeStringArray(fac.research_publications));
+    const achievementsJson = JSON.stringify(normalizeStringArray(fac.achievements));
+
+    const { rows } = await query(
+      `INSERT INTO faculty (
+        slug, name, designation, department, qualifications, expertise,
+        email, phone, image_url, staff_type, father_name, dob, appointment_type, mobile_no,
+        bio_overview, badge_role, badge_affiliation,
+        office_location, qualification_desc, expertise_desc,
+        portfolio, research_publications, achievements, order_seq, created_at
+      ) VALUES (
+        $1, $2, $3, $4, $5, $6,
+        $7, $8, $9, $10, $11, $12, $13, $14,
+        $15, $16, $17,
+        $18, $19, $20,
+        $21::jsonb, $22::jsonb, $23::jsonb, $24, $25
+      ) RETURNING *`,
+      [
+        autoSlug || null,
+        fac.name,
+        fac.designation,
+        fac.department || 'Management Studies',
+        fac.qualifications || null,
+        fac.expertise || null,
+        fac.email || 'micmbbs@gmail.com',
+        fac.phone || fac.mobile_no || '+91 674 2562826',
+        fac.image_url || null,
+        fac.staff_type || 'teaching',
+        fac.father_name || '',
+        fac.dob || '',
+        fac.appointment_type || '',
+        fac.mobile_no || '',
+        fac.bio_overview ?? fac.bio ?? '',
+        fac.badge_role || 'Post-Graduate & Executive Mentorship',
+        fac.badge_affiliation || 'National Council for Cooperative Training (NCCT)',
+        fac.office_location || 'Academic Block, MICM Campus, Unit-VIII, Bhubaneswar - 751012',
+        fac.qualification_desc || '',
+        fac.expertise_desc || '',
+        portfolioJson,
+        researchJson,
+        achievementsJson,
+        fac.order_seq !== undefined ? Number(fac.order_seq) : 9,
+        createdAt,
+      ]
+    );
+
+    const created = formatFacultyRow(rows[0]);
+    if (!created.slug) {
+      const generatedSlug = toSlug(created.name, created.id);
+      await query('UPDATE faculty SET slug = $1 WHERE id = $2', [generatedSlug, created.id]);
+      created.slug = generatedSlug;
+    }
+    return created;
   },
 
   updateFaculty: async (id, facUpdates) => {
-    await connectToDatabase();
-    const autoSlug = facUpdates.slug || (facUpdates.name ? facUpdates.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') : undefined);
-    const normalizeList = (val) => {
-      if (Array.isArray(val)) return val.map((item) => String(item).trim()).filter(Boolean);
-      if (typeof val === 'string') return val.split('\n').map((item) => item.trim()).filter(Boolean);
-      return [];
-    };
-    const normalizePortfolio = (val) => {
-      if (!Array.isArray(val)) return [];
-      return val
-        .slice(0, 4)
-        .map((item) => ({
-          title: String(item?.title || '').trim(),
-          description: String(item?.description || '').trim()
-        }))
-        .filter((item) => item.title || item.description);
-    };
-    const updates = { ...facUpdates, updated_at: new Date().toISOString() };
-    if (autoSlug) updates.slug = autoSlug;
-    if (facUpdates.research_publications !== undefined) {
-      updates.research_publications = normalizeList(facUpdates.research_publications);
-    }
-    if (facUpdates.achievements !== undefined) {
-      updates.achievements = normalizeList(facUpdates.achievements);
-    }
-    if (facUpdates.portfolio !== undefined) {
-      updates.portfolio = normalizePortfolio(facUpdates.portfolio);
-    }
-    const updated = await Faculty.findOneAndUpdate(
-      buildIdQuery(id),
-      updates,
-      { new: true }
-    ).lean();
-    return formatDoc(updated);
+    await initDatabase();
+    const numId = parsePositiveInt(id);
+    if (!numId) return null;
+
+    const existingRes = await query('SELECT * FROM faculty WHERE id = $1 LIMIT 1', [numId]);
+    if (existingRes.rows.length === 0) return null;
+    const current = formatFacultyRow(existingRes.rows[0]);
+
+    const name = facUpdates.name !== undefined ? facUpdates.name : current.name;
+    const slug =
+      facUpdates.slug ||
+      (facUpdates.name ? toSlug(facUpdates.name, numId) : current.slug || toSlug(name, numId));
+
+    const portfolio =
+      facUpdates.portfolio !== undefined
+        ? normalizePortfolio(facUpdates.portfolio)
+        : current.portfolio;
+    const research =
+      facUpdates.research_publications !== undefined
+        ? normalizeStringArray(facUpdates.research_publications)
+        : current.research_publications;
+    const achievements =
+      facUpdates.achievements !== undefined
+        ? normalizeStringArray(facUpdates.achievements)
+        : current.achievements;
+
+    const { rows } = await query(
+      `UPDATE faculty SET
+        slug = $1,
+        name = $2,
+        designation = $3,
+        department = $4,
+        qualifications = $5,
+        expertise = $6,
+        email = $7,
+        phone = $8,
+        image_url = $9,
+        staff_type = $10,
+        father_name = $11,
+        dob = $12,
+        appointment_type = $13,
+        mobile_no = $14,
+        bio_overview = $15,
+        badge_role = $16,
+        badge_affiliation = $17,
+        office_location = $18,
+        qualification_desc = $19,
+        expertise_desc = $20,
+        portfolio = $21::jsonb,
+        research_publications = $22::jsonb,
+        achievements = $23::jsonb,
+        order_seq = $24,
+        updated_at = $25
+      WHERE id = $26
+      RETURNING *`,
+      [
+        slug,
+        name,
+        facUpdates.designation !== undefined ? facUpdates.designation : current.designation,
+        facUpdates.department !== undefined ? facUpdates.department : current.department,
+        facUpdates.qualifications !== undefined ? facUpdates.qualifications : current.qualifications,
+        facUpdates.expertise !== undefined ? facUpdates.expertise : current.expertise,
+        facUpdates.email !== undefined ? facUpdates.email : current.email,
+        facUpdates.phone !== undefined ? facUpdates.phone : current.phone,
+        facUpdates.image_url !== undefined ? facUpdates.image_url : current.image_url,
+        facUpdates.staff_type !== undefined ? facUpdates.staff_type : current.staff_type || 'teaching',
+        facUpdates.father_name !== undefined ? facUpdates.father_name : current.father_name || '',
+        facUpdates.dob !== undefined ? facUpdates.dob : current.dob || '',
+        facUpdates.appointment_type !== undefined ? facUpdates.appointment_type : current.appointment_type || '',
+        facUpdates.mobile_no !== undefined ? facUpdates.mobile_no : current.mobile_no || '',
+        facUpdates.bio_overview !== undefined
+          ? facUpdates.bio_overview
+          : facUpdates.bio !== undefined
+          ? facUpdates.bio
+          : current.bio_overview,
+        facUpdates.badge_role !== undefined ? facUpdates.badge_role : current.badge_role,
+        facUpdates.badge_affiliation !== undefined ? facUpdates.badge_affiliation : current.badge_affiliation,
+        facUpdates.office_location !== undefined ? facUpdates.office_location : current.office_location,
+        facUpdates.qualification_desc !== undefined ? facUpdates.qualification_desc : current.qualification_desc,
+        facUpdates.expertise_desc !== undefined ? facUpdates.expertise_desc : current.expertise_desc,
+        JSON.stringify(portfolio),
+        JSON.stringify(research),
+        JSON.stringify(achievements),
+        facUpdates.order_seq !== undefined ? Number(facUpdates.order_seq) : current.order_seq,
+        new Date().toISOString(),
+        numId,
+      ]
+    );
+    return formatFacultyRow(rows[0]);
   },
 
   deleteFaculty: async (id) => {
-    await connectToDatabase();
-    const res = await Faculty.findOneAndDelete(buildIdQuery(id));
-    return !!res;
+    await initDatabase();
+    return deleteById('faculty', id);
   },
 
   // Banners
   getBanners: async (activeOnly = true) => {
-    await connectToDatabase();
-    const query = activeOnly ? { is_active: { $ne: 0 } } : {};
-    const docs = await Banner.find(query).sort({ order_seq: 1, id: 1 }).lean();
-    return formatDocs(docs);
+    await initDatabase();
+    const sql = activeOnly
+      ? 'SELECT * FROM banners WHERE COALESCE(is_active, 1) <> 0 ORDER BY order_seq ASC, id ASC'
+      : 'SELECT * FROM banners ORDER BY order_seq ASC, id ASC';
+    const { rows } = await query(sql);
+    return rows;
   },
 
   createBanner: async (bannerData) => {
-    await connectToDatabase();
-    const id = bannerData.id || (await getNextId(Banner));
-    const count = await Banner.countDocuments();
-    const created = await Banner.create({
-      id,
-      image_url: bannerData.image_url,
-      is_active: bannerData.is_active !== undefined ? (bannerData.is_active ? 1 : 0) : 1,
-      order_seq: bannerData.order_seq !== undefined ? Number(bannerData.order_seq) : count + 1,
-      created_at: new Date().toISOString()
-    });
-    return formatDoc(created);
+    await initDatabase();
+    const { rows: cntRows } = await query('SELECT COUNT(*)::int AS cnt FROM banners');
+    const count = cntRows[0].cnt;
+    const isActive = bannerData.is_active !== undefined ? (bannerData.is_active ? 1 : 0) : 1;
+    const orderSeq = bannerData.order_seq !== undefined ? Number(bannerData.order_seq) : count + 1;
+    const createdAt = new Date().toISOString();
+
+    const { rows } = await query(
+      `INSERT INTO banners (image_url, is_active, order_seq, created_at)
+       VALUES ($1, $2, $3, $4)
+       RETURNING *`,
+      [bannerData.image_url, isActive, orderSeq, createdAt]
+    );
+    return rows[0];
   },
 
   updateBanner: async (id, bannerData) => {
-    await connectToDatabase();
-    const updated = await Banner.findOneAndUpdate(
-      buildIdQuery(id),
-      { ...bannerData, updated_at: new Date().toISOString() },
-      { new: true }
-    ).lean();
-    return formatDoc(updated);
+    await initDatabase();
+    const numId = parsePositiveInt(id);
+    if (!numId) return null;
+
+    const existing = await query('SELECT * FROM banners WHERE id = $1 LIMIT 1', [numId]);
+    if (existing.rows.length === 0) return null;
+    const cur = existing.rows[0];
+
+    const { rows } = await query(
+      `UPDATE banners
+       SET image_url = $1, is_active = $2, order_seq = $3, updated_at = $4
+       WHERE id = $5
+       RETURNING *`,
+      [
+        bannerData.image_url !== undefined ? bannerData.image_url : cur.image_url,
+        bannerData.is_active !== undefined ? (bannerData.is_active ? 1 : 0) : cur.is_active,
+        bannerData.order_seq !== undefined ? Number(bannerData.order_seq) : cur.order_seq,
+        new Date().toISOString(),
+        numId,
+      ]
+    );
+    return rows[0];
   },
 
   deleteBanner: async (id) => {
-    await connectToDatabase();
-    const res = await Banner.findOneAndDelete(buildIdQuery(id));
-    return !!res;
+    await initDatabase();
+    return deleteById('banners', id);
   },
 
   // Downloads
   getDownloads: async () => {
-    await connectToDatabase();
-    const docs = await Download.find().sort({ created_at: -1, id: -1 }).lean();
-    return formatDocs(docs);
+    await initDatabase();
+    const { rows } = await query('SELECT * FROM downloads ORDER BY created_at DESC, id DESC');
+    return rows;
   },
 
   // News Events
   getNews: async () => {
-    await connectToDatabase();
-    const docs = await NewsEvent.find({ is_active: { $ne: 0 } }).sort({ created_at: -1, id: -1 }).lean();
-    return formatDocs(docs);
+    await initDatabase();
+    const { rows } = await query(
+      'SELECT * FROM news_events WHERE COALESCE(is_active, 1) <> 0 ORDER BY created_at DESC, id DESC'
+    );
+    return rows;
   },
 
   // Trainings
   getTrainings: async () => {
-    await connectToDatabase();
-    const docs = await Training.find().sort({ created_at: -1, id: -1 }).lean();
-    return formatDocs(docs);
+    await initDatabase();
+    const { rows } = await query('SELECT * FROM trainings ORDER BY created_at DESC, id DESC');
+    return rows.map(formatTrainingRow);
   },
 
   createTraining: async (training) => {
-    await connectToDatabase();
-    const id = training.id || (await getNextId(Training));
-    const created = await Training.create({
-      id,
-      title: training.title || '',
-      fromDate: training.fromDate || '',
-      toDate: training.toDate || '',
-      venue: training.venue || 'MICM Campus, Bhubaneswar',
-      link: training.link || '#',
-      created_at: new Date().toISOString()
-    });
-    return formatDoc(created);
+    await initDatabase();
+    const { rows } = await query(
+      `INSERT INTO trainings (title, from_date, to_date, venue, link, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING *`,
+      [
+        training.title || '',
+        training.fromDate || training.from_date || '',
+        training.toDate || training.to_date || '',
+        training.venue || 'MICM Campus, Bhubaneswar',
+        training.link || '#',
+        new Date().toISOString(),
+      ]
+    );
+    return formatTrainingRow(rows[0]);
   },
 
   deleteTraining: async (id) => {
-    await connectToDatabase();
-    const res = await Training.findOneAndDelete(buildIdQuery(id));
-    return !!res;
+    await initDatabase();
+    return deleteById('trainings', id);
   },
 
   // Announcements
   getAnnouncements: async () => {
-    await connectToDatabase();
-    const docs = await Announcement.find().sort({ created_at: -1, id: -1 }).lean();
-    return formatDocs(docs);
+    await initDatabase();
+    const { rows } = await query('SELECT * FROM announcements ORDER BY created_at DESC, id DESC');
+    return rows;
   },
 
   createAnnouncement: async (ann) => {
-    await connectToDatabase();
-    const id = ann.id || (await getNextId(Announcement));
-    const dateStr = ann.date || new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
-    const created = await Announcement.create({
-      id,
-      title: ann.title || '',
-      date: dateStr,
-      pdf_url: ann.pdf_url || '#',
-      is_new: ann.is_new !== undefined ? (ann.is_new ? 1 : 0) : 1,
-      created_at: new Date().toISOString()
-    });
-    return formatDoc(created);
+    await initDatabase();
+    const dateStr =
+      ann.date ||
+      new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
+    const isNew = ann.is_new !== undefined ? (ann.is_new ? 1 : 0) : 1;
+    const { rows } = await query(
+      `INSERT INTO announcements (title, date, pdf_url, is_new, created_at)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [ann.title || '', dateStr, ann.pdf_url || '#', isNew, new Date().toISOString()]
+    );
+    return rows[0];
   },
 
   deleteAnnouncement: async (id) => {
-    await connectToDatabase();
-    const res = await Announcement.findOneAndDelete(buildIdQuery(id));
-    return !!res;
+    await initDatabase();
+    return deleteById('announcements', id);
   },
 
   // Placements
   getPlacements: async () => {
-    await connectToDatabase();
-    const docs = await Placement.find().sort({ created_at: -1, id: -1 }).lean();
-    return formatDocs(docs);
+    await initDatabase();
+    const { rows } = await query('SELECT * FROM placements ORDER BY created_at DESC, id DESC');
+    return rows;
   },
 
   createPlacement: async (plc) => {
-    await connectToDatabase();
-    const id = plc.id || (await getNextId(Placement));
-    const created = await Placement.create({
-      id,
-      student_name: plc.student_name || '',
-      company: plc.company || '',
-      package: plc.package || '',
-      year: plc.year || new Date().getFullYear().toString(),
-      image_url: plc.image_url || '',
-      created_at: new Date().toISOString()
-    });
-    return formatDoc(created);
+    await initDatabase();
+    const { rows } = await query(
+      `INSERT INTO placements (student_name, company, package, year, image_url, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING *`,
+      [
+        plc.student_name || '',
+        plc.company || '',
+        plc.package || '',
+        plc.year || new Date().getFullYear().toString(),
+        plc.image_url || '',
+        new Date().toISOString(),
+      ]
+    );
+    return rows[0];
   },
 
   deletePlacement: async (id) => {
-    await connectToDatabase();
-    const res = await Placement.findOneAndDelete(buildIdQuery(id));
-    return !!res;
+    await initDatabase();
+    return deleteById('placements', id);
   },
 
   // Cooperative News
   getCoopNews: async () => {
-    await connectToDatabase();
-    const docs = await CoopNews.find().sort({ created_at: -1, id: -1 }).lean();
-    return formatDocs(docs);
+    await initDatabase();
+    const { rows } = await query('SELECT * FROM coop_news ORDER BY created_at DESC, id DESC');
+    return rows;
   },
 
   createCoopNews: async (item) => {
-    await connectToDatabase();
-    const id = item.id || (await getNextId(CoopNews));
-    const dateStr = item.date || new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
-    const created = await CoopNews.create({
-      id,
-      title: item.title || '',
-      date: dateStr,
-      link: item.link || '#',
-      created_at: new Date().toISOString()
-    });
-    return formatDoc(created);
+    await initDatabase();
+    const dateStr =
+      item.date ||
+      new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
+    const { rows } = await query(
+      `INSERT INTO coop_news (title, date, link, created_at)
+       VALUES ($1, $2, $3, $4)
+       RETURNING *`,
+      [item.title || '', dateStr, item.link || '#', new Date().toISOString()]
+    );
+    return rows[0];
   },
 
   deleteCoopNews: async (id) => {
-    await connectToDatabase();
-    const res = await CoopNews.findOneAndDelete(buildIdQuery(id));
-    return !!res;
+    await initDatabase();
+    return deleteById('coop_news', id);
   },
 
   // Quick Links
   getQuickLinks: async () => {
-    await connectToDatabase();
-    const docs = await QuickLink.find().sort({ order: 1, id: 1 }).lean();
-    return formatDocs(docs);
+    await initDatabase();
+    const { rows } = await query('SELECT * FROM quick_links ORDER BY sort_order ASC, id ASC');
+    return rows.map(formatOrderedRow);
   },
 
   createQuickLink: async (linkData) => {
-    await connectToDatabase();
-    const id = linkData.id || (await getNextId(QuickLink));
-    const count = await QuickLink.countDocuments();
-    const created = await QuickLink.create({
-      id,
-      title: linkData.title || '',
-      url: linkData.url || '#',
-      order: linkData.order !== undefined ? Number(linkData.order) : count + 1,
-      created_at: new Date().toISOString()
-    });
-    return formatDoc(created);
+    await initDatabase();
+    const { rows: cntRows } = await query('SELECT COUNT(*)::int AS cnt FROM quick_links');
+    const sortOrder = linkData.order !== undefined ? Number(linkData.order) : cntRows[0].cnt + 1;
+    const { rows } = await query(
+      `INSERT INTO quick_links (title, url, sort_order, created_at)
+       VALUES ($1, $2, $3, $4)
+       RETURNING *`,
+      [linkData.title || '', linkData.url || '#', sortOrder, new Date().toISOString()]
+    );
+    return formatOrderedRow(rows[0]);
   },
 
   deleteQuickLink: async (id) => {
-    await connectToDatabase();
-    const res = await QuickLink.findOneAndDelete(buildIdQuery(id));
-    return !!res;
+    await initDatabase();
+    return deleteById('quick_links', id);
   },
 
   // Placement Stats
   getPlacementStats: async () => {
-    await connectToDatabase();
-    let docs = await PlacementStat.find().sort({ order: 1, id: 1 }).lean();
-    if (!docs || docs.length === 0) {
+    await initDatabase();
+    let { rows } = await query('SELECT * FROM placement_stats ORDER BY sort_order ASC, id ASC');
+    if (rows.length === 0) {
+      const now = new Date().toISOString();
       const defaults = [
-        { id: 1, label: 'Highest Package Offered', value: '₹ 9.5 LPA', subtitle: 'Agribusiness & Banking Sector', icon_name: 'TrendingUp', color_theme: 'emerald', order: 1 },
-        { id: 2, label: 'Average Package', value: '₹ 5.8 LPA', subtitle: 'Across Core Sectors', icon_name: 'Award', color_theme: 'sky', order: 2 },
-        { id: 3, label: 'Placement Percentage', value: '92.4%', subtitle: 'Batch 2023-25 Placed', icon_name: 'Users', color_theme: 'amber', order: 3 },
-        { id: 4, label: 'Corporate & Co-op Partners', value: '45+', subtitle: 'Active Recruiting Partners', icon_name: 'Building2', color_theme: 'indigo', order: 4 },
+        [1, 'Highest Package Offered', '₹ 9.5 LPA', 'Agribusiness & Banking Sector', 'TrendingUp', 'emerald', 1, now],
+        [2, 'Average Package', '₹ 5.8 LPA', 'Across Core Sectors', 'Award', 'sky', 2, now],
+        [3, 'Placement Percentage', '92.4%', 'Batch 2023-25 Placed', 'Users', 'amber', 3, now],
+        [4, 'Corporate & Co-op Partners', '45+', 'Active Recruiting Partners', 'Building2', 'indigo', 4, now],
       ];
-      try {
-        await PlacementStat.insertMany(defaults);
-        docs = await PlacementStat.find().sort({ order: 1, id: 1 }).lean();
-      } catch (e) {
-        return defaults;
+      for (const d of defaults) {
+        await query(
+          `INSERT INTO placement_stats (id, label, value, subtitle, icon_name, color_theme, sort_order, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING`,
+          d
+        );
       }
+      await syncSequence('placement_stats');
+      ({ rows } = await query('SELECT * FROM placement_stats ORDER BY sort_order ASC, id ASC'));
     }
-    return formatDocs(docs);
+    return rows.map(formatOrderedRow);
   },
 
   createPlacementStat: async (statData) => {
-    await connectToDatabase();
-    const id = statData.id || (await getNextId(PlacementStat));
-    const count = await PlacementStat.countDocuments();
-    const created = await PlacementStat.create({
-      id,
-      label: statData.label || '',
-      value: statData.value || '',
-      subtitle: statData.subtitle || '',
-      icon_name: statData.icon_name || 'TrendingUp',
-      color_theme: statData.color_theme || 'emerald',
-      order: statData.order !== undefined ? Number(statData.order) : count + 1,
-      created_at: new Date().toISOString()
-    });
-    return formatDoc(created);
+    await initDatabase();
+    const { rows: cntRows } = await query('SELECT COUNT(*)::int AS cnt FROM placement_stats');
+    const sortOrder = statData.order !== undefined ? Number(statData.order) : cntRows[0].cnt + 1;
+    const { rows } = await query(
+      `INSERT INTO placement_stats (label, value, subtitle, icon_name, color_theme, sort_order, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING *`,
+      [
+        statData.label || '',
+        statData.value || '',
+        statData.subtitle || '',
+        statData.icon_name || 'TrendingUp',
+        statData.color_theme || 'emerald',
+        sortOrder,
+        new Date().toISOString(),
+      ]
+    );
+    return formatOrderedRow(rows[0]);
   },
 
   deletePlacementStat: async (id) => {
-    await connectToDatabase();
-    const res = await PlacementStat.findOneAndDelete(buildIdQuery(id));
-    return !!res;
+    await initDatabase();
+    return deleteById('placement_stats', id);
   },
 
   // Recruiters
   getRecruiters: async () => {
-    await connectToDatabase();
-    let docs = await Recruiter.find().sort({ id: 1 }).lean();
-    if (!docs || docs.length === 0) {
+    await initDatabase();
+    let { rows } = await query('SELECT * FROM recruiters ORDER BY id ASC');
+    if (rows.length === 0) {
+      const now = new Date().toISOString();
       const defaults = [
-        { id: 1, name: 'AMUL (GCMMF)', category: 'Cooperative Agribusiness', note: 'Regular Recruiter' },
-        { id: 2, name: 'IFFCO', category: 'Fertiliser & Rural Marketing', note: 'Core Partner' },
-        { id: 3, name: 'KRIBHCO', category: 'Agriculture & Fertiliser', note: 'Regular Recruiter' },
-        { id: 4, name: 'NAFED', category: 'Agricultural Marketing', note: 'National Partner' },
-        { id: 5, name: 'Odisha State Co-op Bank (OSCB)', category: 'Banking & Financial', note: 'State Apex Bank' },
-        { id: 6, name: 'HDFC Bank Ltd.', category: 'Retail & Rural Banking', note: 'Commercial Bank' },
-        { id: 7, name: 'ICICI Bank', category: 'Agri-Business Group', note: 'Commercial Bank' },
-        { id: 8, name: 'Mother Dairy Fruit & Vegetable', category: 'FMCG & Dairy', note: 'Dairy Giant' },
-        { id: 9, name: 'OMFED (Odisha)', category: 'State Dairy Federation', note: 'State Cooperative' },
-        { id: 10, name: 'VNR Seeds Pvt. Ltd.', category: 'Seed & Agri-Inputs', note: 'Agribusiness' },
-        { id: 11, name: 'Mahyco Seeds', category: 'Agricultural Biotechnology', note: 'Corporate Partner' },
-        { id: 12, name: 'Federal Bank', category: 'Banking Services', note: 'BFSI Partner' },
-        { id: 13, name: 'Axis Bank', category: 'Rural & Inclusive Banking', note: 'BFSI Partner' },
-        { id: 14, name: 'Samunnati Financial Intermediation', category: 'Agri-Value Chain Finance', note: 'Agri-Fintech' },
-        { id: 15, name: 'IFFCO Kisan Sanchar Ltd.', category: 'ICT & Agri Services', note: 'Agri-Tech' },
-        { id: 16, name: 'Reliance Retail (Jio Krishi)', category: 'Rural Supply Chain', note: 'Supply Chain' },
+        [1, 'AMUL (GCMMF)', 'Cooperative Agribusiness', 'Regular Recruiter'],
+        [2, 'IFFCO', 'Fertiliser & Rural Marketing', 'Core Partner'],
+        [3, 'KRIBHCO', 'Agriculture & Fertiliser', 'Regular Recruiter'],
+        [4, 'NAFED', 'Agricultural Marketing', 'National Partner'],
+        [5, 'Odisha State Co-op Bank (OSCB)', 'Banking & Financial', 'State Apex Bank'],
+        [6, 'HDFC Bank Ltd.', 'Retail & Rural Banking', 'Commercial Bank'],
+        [7, 'ICICI Bank', 'Agri-Business Group', 'Commercial Bank'],
+        [8, 'Mother Dairy Fruit & Vegetable', 'FMCG & Dairy', 'Dairy Giant'],
+        [9, 'OMFED (Odisha)', 'State Dairy Federation', 'State Cooperative'],
+        [10, 'VNR Seeds Pvt. Ltd.', 'Seed & Agri-Inputs', 'Agribusiness'],
+        [11, 'Mahyco Seeds', 'Agricultural Biotechnology', 'Corporate Partner'],
+        [12, 'Federal Bank', 'Banking Services', 'BFSI Partner'],
+        [13, 'Axis Bank', 'Rural & Inclusive Banking', 'BFSI Partner'],
+        [14, 'Samunnati Financial Intermediation', 'Agri-Value Chain Finance', 'Agri-Fintech'],
+        [15, 'IFFCO Kisan Sanchar Ltd.', 'ICT & Agri Services', 'Agri-Tech'],
+        [16, 'Reliance Retail (Jio Krishi)', 'Rural Supply Chain', 'Supply Chain'],
       ];
-      try {
-        await Recruiter.insertMany(defaults);
-        docs = await Recruiter.find().sort({ id: 1 }).lean();
-      } catch (e) {
-        return defaults;
+      for (const [id, name, category, note] of defaults) {
+        await query(
+          `INSERT INTO recruiters (id, name, category, note, image_url, created_at)
+           VALUES ($1, $2, $3, $4, NULL, $5) ON CONFLICT (id) DO NOTHING`,
+          [id, name, category, note, now]
+        );
       }
+      await syncSequence('recruiters');
+      ({ rows } = await query('SELECT * FROM recruiters ORDER BY id ASC'));
     }
-    return formatDocs(docs);
+    return rows;
   },
 
   createRecruiter: async (recruiterData) => {
-    await connectToDatabase();
-    const id = recruiterData.id || (await getNextId(Recruiter));
-    const created = await Recruiter.create({
-      id,
-      name: recruiterData.name || '',
-      category: recruiterData.category || 'Cooperative',
-      note: recruiterData.note || '',
-      image_url: recruiterData.image_url || null,
-      created_at: new Date().toISOString()
-    });
-    return formatDoc(created);
+    await initDatabase();
+    const { rows } = await query(
+      `INSERT INTO recruiters (name, category, note, image_url, created_at)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [
+        recruiterData.name || '',
+        recruiterData.category || 'Cooperative',
+        recruiterData.note || '',
+        recruiterData.image_url || null,
+        new Date().toISOString(),
+      ]
+    );
+    return rows[0];
   },
 
   deleteRecruiter: async (id) => {
-    await connectToDatabase();
-    const res = await Recruiter.findOneAndDelete(buildIdQuery(id));
-    return !!res;
+    await initDatabase();
+    return deleteById('recruiters', id);
   },
 
   // Internships
   getInternships: async () => {
-    await connectToDatabase();
-    let docs = await Internship.find().sort({ id: 1 }).lean();
-    if (!docs || docs.length === 0) {
+    await initDatabase();
+    let { rows } = await query('SELECT * FROM internships ORDER BY id ASC');
+    if (rows.length === 0) {
+      const now = new Date().toISOString();
       const defaults = [
-        { id: 1, org: 'National Cooperative Development Corporation (NCDC)', duration: '8 Weeks', location: 'New Delhi / Bhubaneswar' },
-        { id: 2, org: 'NABARD (National Bank for Agriculture and Rural Development)', duration: '8 Weeks', location: 'Regional Offices' },
-        { id: 3, org: 'Odisha State Agricultural Marketing Board (OSAMB)', duration: '8 Weeks', location: 'Bhubaneswar' },
-        { id: 4, org: 'Bhubaneswar District Co-operative Central Bank (BDCCB)', duration: '8 Weeks', location: 'Odisha' },
-        { id: 5, org: 'CAMPCO Ltd.', duration: '8 Weeks', location: 'Mangalore' },
-        { id: 6, org: 'Markfed Odisha', duration: '8 Weeks', location: 'Bhubaneswar' }
+        [1, 'National Cooperative Development Corporation (NCDC)', '8 Weeks', 'New Delhi / Bhubaneswar'],
+        [2, 'NABARD (National Bank for Agriculture and Rural Development)', '8 Weeks', 'Regional Offices'],
+        [3, 'Odisha State Agricultural Marketing Board (OSAMB)', '8 Weeks', 'Bhubaneswar'],
+        [4, 'Bhubaneswar District Co-operative Central Bank (BDCCB)', '8 Weeks', 'Odisha'],
+        [5, 'CAMPCO Ltd.', '8 Weeks', 'Mangalore'],
+        [6, 'Markfed Odisha', '8 Weeks', 'Bhubaneswar'],
       ];
-      try {
-        await Internship.insertMany(defaults);
-        docs = await Internship.find().sort({ id: 1 }).lean();
-      } catch (e) {
-        return defaults;
+      for (const [id, org, duration, location] of defaults) {
+        await query(
+          `INSERT INTO internships (id, org, duration, location, created_at)
+           VALUES ($1, $2, $3, $4, $5) ON CONFLICT (id) DO NOTHING`,
+          [id, org, duration, location, now]
+        );
       }
+      await syncSequence('internships');
+      ({ rows } = await query('SELECT * FROM internships ORDER BY id ASC'));
     }
-    return formatDocs(docs);
+    return rows;
   },
 
   createInternship: async (internshipData) => {
-    await connectToDatabase();
-    const id = internshipData.id || (await getNextId(Internship));
-    const created = await Internship.create({
-      id,
-      org: internshipData.org || '',
-      duration: internshipData.duration || '8 Weeks',
-      location: internshipData.location || 'Bhubaneswar',
-      created_at: new Date().toISOString()
-    });
-    return formatDoc(created);
+    await initDatabase();
+    const { rows } = await query(
+      `INSERT INTO internships (org, duration, location, created_at)
+       VALUES ($1, $2, $3, $4)
+       RETURNING *`,
+      [
+        internshipData.org || '',
+        internshipData.duration || '8 Weeks',
+        internshipData.location || 'Bhubaneswar',
+        new Date().toISOString(),
+      ]
+    );
+    return rows[0];
   },
 
   deleteInternship: async (id) => {
-    await connectToDatabase();
-    const res = await Internship.findOneAndDelete(buildIdQuery(id));
-    return !!res;
+    await initDatabase();
+    return deleteById('internships', id);
   },
 
   // Campus Events
   getCampusEvents: async () => {
-    await connectToDatabase();
-    let docs = await CampusEvent.find().sort({ id: -1 }).lean();
-    if (!docs || docs.length === 0) {
+    await initDatabase();
+    let { rows } = await query('SELECT * FROM campus_events ORDER BY id DESC');
+    if (rows.length === 0) {
+      const now = new Date().toISOString();
       const defaults = [
-        {
-          id: 1,
-          title: "71st All India Cooperative Week Celebrations",
-          date: "14 - 20 November 2024",
-          description: "Annual celebrations featuring technical sessions on Cooperative Governance, youth participation, and exhibitions displaying cooperative success stories across Odisha.",
-          image_url: "https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=800&q=80",
-          created_at: new Date().toISOString()
-        },
-        {
-          id: 2,
-          title: "National Seminar on PACS Computerization & Cybersecurity",
-          date: "28 October 2024",
-          description: "Eminent cooperative leaders, NABARD representatives, and IT experts convened at MICM to discuss modern ERP implementation and cyber resilience for primary cooperatives.",
-          image_url: "https://images.unsplash.com/photo-1515187029135-18ee286d815b?auto=format&fit=crop&w=800&q=80",
-          created_at: new Date().toISOString()
-        },
-        {
-          id: 3,
-          title: "Annual Sports & Cultural Meet 'SAMANWAYA'",
-          date: "15 January 2025",
-          description: "Two-day annual inter-departmental sports tournament and cultural festival celebrating camaraderie, talent, and teamwork among MBA and HDCM students.",
-          image_url: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=800&q=80",
-          created_at: new Date().toISOString()
-        }
+        [
+          1,
+          '71st All India Cooperative Week Celebrations',
+          '14 - 20 November 2024',
+          'Annual celebrations featuring technical sessions on Cooperative Governance, youth participation, and exhibitions displaying cooperative success stories across Odisha.',
+          'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=800&q=80',
+        ],
+        [
+          2,
+          'National Seminar on PACS Computerization & Cybersecurity',
+          '28 October 2024',
+          'Eminent cooperative leaders, NABARD representatives, and IT experts convened at MICM to discuss modern ERP implementation and cyber resilience for primary cooperatives.',
+          'https://images.unsplash.com/photo-1515187029135-18ee286d815b?auto=format&fit=crop&w=800&q=80',
+        ],
+        [
+          3,
+          "Annual Sports & Cultural Meet 'SAMANWAYA'",
+          '15 January 2025',
+          'Two-day annual inter-departmental sports tournament and cultural festival celebrating camaraderie, talent, and teamwork among MBA and HDCM students.',
+          'https://images.unsplash.com/photo-1492684223066-81342ee5ff30?auto=format&fit=crop&w=800&q=80',
+        ],
       ];
-      try {
-        await CampusEvent.insertMany(defaults);
-        docs = await CampusEvent.find().sort({ id: -1 }).lean();
-      } catch (e) {
-        return defaults;
+      for (const [id, title, date, description, imageUrl] of defaults) {
+        await query(
+          `INSERT INTO campus_events (id, title, date, description, image_url, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (id) DO NOTHING`,
+          [id, title, date, description, imageUrl, now]
+        );
       }
+      await syncSequence('campus_events');
+      ({ rows } = await query('SELECT * FROM campus_events ORDER BY id DESC'));
     }
-    return formatDocs(docs);
+    return rows;
   },
 
   createCampusEvent: async (eventData) => {
-    await connectToDatabase();
-    const id = eventData.id || (await getNextId(CampusEvent));
-    const created = await CampusEvent.create({
-      id,
-      title: eventData.title || '',
-      date: eventData.date || new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }),
-      description: eventData.description || '',
-      image_url: eventData.image_url || null,
-      created_at: new Date().toISOString()
-    });
-    return formatDoc(created);
+    await initDatabase();
+    const dateStr =
+      eventData.date ||
+      new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    const { rows } = await query(
+      `INSERT INTO campus_events (title, date, description, image_url, created_at)
+       VALUES ($1, $2, $3, $4, $5)
+       RETURNING *`,
+      [
+        eventData.title || '',
+        dateStr,
+        eventData.description || '',
+        eventData.image_url || null,
+        new Date().toISOString(),
+      ]
+    );
+    return rows[0];
   },
 
   deleteCampusEvent: async (id) => {
-    await connectToDatabase();
-    const res = await CampusEvent.findOneAndDelete(buildIdQuery(id));
-    return !!res;
+    await initDatabase();
+    return deleteById('campus_events', id);
   },
 
   // Alumni
   getAlumni: async () => {
-    await connectToDatabase();
-    let docs = await Alumni.find().sort({ id: 1 }).lean();
-    if (!docs || docs.length === 0) {
+    await initDatabase();
+    let { rows } = await query('SELECT * FROM alumni ORDER BY id ASC');
+    if (rows.length === 0) {
+      const now = new Date().toISOString();
       const defaults = [
-        {
-          id: 1,
-          name: "Sri Debasis Mohapatra",
-          batch: "MBA 1996-98",
-          current_role: "General Manager",
-          company: "Odisha State Cooperative Bank (OSCB)",
-          image_url: null,
-          linkedin_url: "https://linkedin.com",
-          created_at: new Date().toISOString()
-        },
-        {
-          id: 2,
-          name: "Ms. Priyanka Samal",
-          batch: "MBA 2010-12",
-          current_role: "Deputy Zonal Manager (Agri-Business)",
-          company: "HDFC Bank Ltd.",
-          image_url: null,
-          linkedin_url: "https://linkedin.com",
-          created_at: new Date().toISOString()
-        },
-        {
-          id: 3,
-          name: "Sri Soumyaranjan Jena",
-          batch: "MBA 2014-16",
-          current_role: "Regional Marketing Manager",
-          company: "AMUL (GCMMF)",
-          image_url: null,
-          linkedin_url: "https://linkedin.com",
-          created_at: new Date().toISOString()
-        },
-        {
-          id: 4,
-          name: "Sri Prasanna Kumar Nayak",
-          batch: "HDCM 2003-04",
-          current_role: "Managing Director",
-          company: "District Central Cooperative Bank (DCCB)",
-          image_url: null,
-          linkedin_url: "https://linkedin.com",
-          created_at: new Date().toISOString()
-        }
+        [1, 'Sri Debasis Mohapatra', 'MBA 1996-98', 'General Manager', 'Odisha State Cooperative Bank (OSCB)', null, 'https://linkedin.com'],
+        [2, 'Ms. Priyanka Samal', 'MBA 2010-12', 'Deputy Zonal Manager (Agri-Business)', 'HDFC Bank Ltd.', null, 'https://linkedin.com'],
+        [3, 'Sri Soumyaranjan Jena', 'MBA 2014-16', 'Regional Marketing Manager', 'AMUL (GCMMF)', null, 'https://linkedin.com'],
+        [4, 'Sri Prasanna Kumar Nayak', 'HDCM 2003-04', 'Managing Director', 'District Central Cooperative Bank (DCCB)', null, 'https://linkedin.com'],
       ];
-      try {
-        await Alumni.insertMany(defaults);
-        docs = await Alumni.find().sort({ id: 1 }).lean();
-      } catch (e) {
-        return defaults;
+      for (const [id, name, batch, currentRole, company, imageUrl, linkedinUrl] of defaults) {
+        await query(
+          `INSERT INTO alumni (id, name, batch, "current_role", company, image_url, linkedin_url, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (id) DO NOTHING`,
+          [id, name, batch, currentRole, company, imageUrl, linkedinUrl, now]
+        );
       }
+      await syncSequence('alumni');
+      ({ rows } = await query('SELECT * FROM alumni ORDER BY id ASC'));
     }
-    return formatDocs(docs);
+    return rows;
   },
 
   createAlumni: async (alumniData) => {
-    await connectToDatabase();
-    const id = alumniData.id || (await getNextId(Alumni));
-    const created = await Alumni.create({
-      id,
-      name: alumniData.name || '',
-      batch: alumniData.batch || '',
-      current_role: alumniData.current_role || '',
-      company: alumniData.company || '',
-      image_url: alumniData.image_url || null,
-      linkedin_url: alumniData.linkedin_url || '',
-      created_at: new Date().toISOString()
-    });
-    return formatDoc(created);
+    await initDatabase();
+    const { rows } = await query(
+      `INSERT INTO alumni (name, batch, "current_role", company, image_url, linkedin_url, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING *`,
+      [
+        alumniData.name || '',
+        alumniData.batch || '',
+        alumniData.current_role || '',
+        alumniData.company || '',
+        alumniData.image_url || null,
+        alumniData.linkedin_url || '',
+        new Date().toISOString(),
+      ]
+    );
+    return rows[0];
   },
 
   deleteAlumni: async (id) => {
-    await connectToDatabase();
-    const res = await Alumni.findOneAndDelete(buildIdQuery(id));
-    return !!res;
+    await initDatabase();
+    return deleteById('alumni', id);
   },
 
   // Alumni Requests (Public Submissions)
   getAlumniRequests: async () => {
-    await connectToDatabase();
-    const docs = await AlumniRequest.find().sort({ id: -1 }).lean();
-    return formatDocs(docs);
+    await initDatabase();
+    const { rows } = await query('SELECT * FROM alumni_requests ORDER BY id DESC');
+    return rows;
   },
 
   createAlumniRequest: async (reqData) => {
-    await connectToDatabase();
-    const id = reqData.id || (await getNextId(AlumniRequest));
-    const created = await AlumniRequest.create({
-      id,
-      full_name: reqData.full_name || '',
-      batch_year: reqData.batch_year || '',
-      programme: reqData.programme || 'MBA',
-      current_company: reqData.current_company || '',
-      designation: reqData.designation || '',
-      email: reqData.email || '',
-      phone: reqData.phone || '',
-      city: reqData.city || '',
-      message: reqData.message || '',
-      image_url: reqData.image_url || null,
-      linkedin_url: reqData.linkedin_url || '',
-      status: reqData.status || 'Pending',
-      created_at: new Date().toISOString()
-    });
-    return formatDoc(created);
+    await initDatabase();
+    const { rows } = await query(
+      `INSERT INTO alumni_requests (
+        full_name, batch_year, programme, current_company, designation,
+        email, phone, city, message, image_url, linkedin_url, status, created_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+      RETURNING *`,
+      [
+        reqData.full_name || '',
+        reqData.batch_year || '',
+        reqData.programme || 'MBA',
+        reqData.current_company || '',
+        reqData.designation || '',
+        reqData.email || '',
+        reqData.phone || '',
+        reqData.city || '',
+        reqData.message || '',
+        reqData.image_url || null,
+        reqData.linkedin_url || '',
+        reqData.status || 'Pending',
+        new Date().toISOString(),
+      ]
+    );
+    return rows[0];
   },
 
   deleteAlumniRequest: async (id) => {
-    await connectToDatabase();
-    const res = await AlumniRequest.findOneAndDelete(buildIdQuery(id));
-    return !!res;
+    await initDatabase();
+    return deleteById('alumni_requests', id);
   },
 
   // Gallery CMS (Images & Videos)
   getGallery: async () => {
-    await connectToDatabase();
-    let docs = await Gallery.find().sort({ id: -1 }).lean();
-    if (!docs || docs.length === 0) {
+    await initDatabase();
+    let { rows } = await query('SELECT * FROM gallery ORDER BY id DESC');
+    if (rows.length === 0) {
+      const now = new Date().toISOString();
       const defaults = [
-        {
-          id: 1,
-          title: "MICM Campus Green Environment & Administrative Block",
-          type: "image",
-          url: "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=1200&q=80",
-          created_at: new Date().toISOString()
-        },
-        {
-          id: 2,
-          title: "Annual Convocation & Degree Awarding Ceremony",
-          type: "image",
-          url: "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1200&q=80",
-          created_at: new Date().toISOString()
-        },
-        {
-          id: 3,
-          title: "State Cooperative Leadership Seminar & Technical Workshop",
-          type: "image",
-          url: "https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=1200&q=80",
-          created_at: new Date().toISOString()
-        },
-        {
-          id: 4,
-          title: "MICM Institutional Documentary & Training Facilities",
-          type: "video",
-          url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-          created_at: new Date().toISOString()
-        },
-        {
-          id: 5,
-          title: "Advanced Computer Lab & Digital ERP Training Session",
-          type: "image",
-          url: "https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=1200&q=80",
-          created_at: new Date().toISOString()
-        },
-        {
-          id: 6,
-          title: "National Cooperative Development Conference Highlights",
-          type: "video",
-          url: "https://www.youtube.com/watch?v=ScMzIvxBSi4",
-          created_at: new Date().toISOString()
-        }
+        [1, 'MICM Campus Green Environment & Administrative Block', 'image', 'https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=1200&q=80'],
+        [2, 'Annual Convocation & Degree Awarding Ceremony', 'image', 'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=1200&q=80'],
+        [3, 'State Cooperative Leadership Seminar & Technical Workshop', 'image', 'https://images.unsplash.com/photo-1511578314322-379afb476865?auto=format&fit=crop&w=1200&q=80'],
+        [4, 'MICM Institutional Documentary & Training Facilities', 'video', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'],
+        [5, 'Advanced Computer Lab & Digital ERP Training Session', 'image', 'https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=1200&q=80'],
+        [6, 'National Cooperative Development Conference Highlights', 'video', 'https://www.youtube.com/watch?v=ScMzIvxBSi4'],
       ];
-      try {
-        await Gallery.insertMany(defaults);
-        docs = await Gallery.find().sort({ id: -1 }).lean();
-      } catch (e) {
-        return defaults;
+      for (const [id, title, type, url] of defaults) {
+        await query(
+          `INSERT INTO gallery (id, title, type, url, created_at)
+           VALUES ($1, $2, $3, $4, $5) ON CONFLICT (id) DO NOTHING`,
+          [id, title, type, url, now]
+        );
       }
+      await syncSequence('gallery');
+      ({ rows } = await query('SELECT * FROM gallery ORDER BY id DESC'));
     }
-    return formatDocs(docs);
+    return rows;
   },
 
   createGalleryItem: async (itemData) => {
-    await connectToDatabase();
-    const id = itemData.id || (await getNextId(Gallery));
-    const created = await Gallery.create({
-      id,
-      title: itemData.title || '',
-      type: itemData.type || 'image',
-      url: itemData.url || '',
-      created_at: new Date().toISOString()
-    });
-    return formatDoc(created);
+    await initDatabase();
+    const { rows } = await query(
+      `INSERT INTO gallery (title, type, url, created_at)
+       VALUES ($1, $2, $3, $4)
+       RETURNING *`,
+      [itemData.title || '', itemData.type || 'image', itemData.url || '', new Date().toISOString()]
+    );
+    return rows[0];
   },
 
   deleteGalleryItem: async (id) => {
-    await connectToDatabase();
-    const res = await Gallery.findOneAndDelete(buildIdQuery(id));
-    return !!res;
+    await initDatabase();
+    return deleteById('gallery', id);
   },
 
-  // Student Reporting (reports collection)
+  // Student Reporting (reports table)
   getReports: async () => {
-    await connectToDatabase();
-    const docs = await Report.find().sort({ created_at: -1, id: -1 }).lean();
-    return formatDocs(docs);
+    await initDatabase();
+    const { rows } = await query('SELECT * FROM reports ORDER BY created_at DESC, id DESC');
+    return rows.map(formatReportRow);
   },
 
   createReport: async (reportData) => {
-    await connectToDatabase();
-    const id = reportData.id || (await getNextId(Report));
+    await initDatabase();
     const docsObj = reportData.documents || {};
-    const created = await Report.create({
-      id,
-      registration_number: String(reportData.registration_number || '').trim(),
-      admission_date: String(reportData.admission_date || '').trim(),
-      documents: {
-        payment_slips: docsObj.payment_slips || '',
-        tenth_certificate: docsObj.tenth_certificate || '',
-        tenth_marksheet: docsObj.tenth_marksheet || '',
-        twelfth_certificate: docsObj.twelfth_certificate || '',
-        twelfth_marksheet: docsObj.twelfth_marksheet || '',
-        graduation_certificate: docsObj.graduation_certificate || '',
-        graduation_marksheet: docsObj.graduation_marksheet || '',
-        college_leaving_certificate: docsObj.college_leaving_certificate || '',
-        entrance_exam_rank_card: docsObj.entrance_exam_rank_card || '',
-      },
-      status: reportData.status || 'Submitted',
-      created_at: new Date().toISOString(),
-    });
-    return formatDoc(created);
+    const documents = {
+      payment_slips: docsObj.payment_slips || '',
+      tenth_certificate: docsObj.tenth_certificate || '',
+      tenth_marksheet: docsObj.tenth_marksheet || '',
+      twelfth_certificate: docsObj.twelfth_certificate || '',
+      twelfth_marksheet: docsObj.twelfth_marksheet || '',
+      graduation_certificate: docsObj.graduation_certificate || '',
+      graduation_marksheet: docsObj.graduation_marksheet || '',
+      college_leaving_certificate: docsObj.college_leaving_certificate || '',
+      entrance_exam_rank_card: docsObj.entrance_exam_rank_card || '',
+    };
+    const { rows } = await query(
+      `INSERT INTO reports (registration_number, admission_date, documents, status, created_at)
+       VALUES ($1, $2, $3::jsonb, $4, $5)
+       RETURNING *`,
+      [
+        String(reportData.registration_number || '').trim(),
+        String(reportData.admission_date || '').trim(),
+        JSON.stringify(documents),
+        reportData.status || 'Submitted',
+        new Date().toISOString(),
+      ]
+    );
+    return formatReportRow(rows[0]);
   },
 
   deleteReport: async (id) => {
-    await connectToDatabase();
-    const res = await Report.findOneAndDelete(buildIdQuery(id));
-    return !!res;
+    await initDatabase();
+    return deleteById('reports', id);
   },
 
-  // Student Reports (student_reports collection)
+  // Student Reports (student_reports table)
   getStudentReports: async () => {
-    await connectToDatabase();
-    const docs = await StudentReport.find().sort({ created_at: -1, id: -1 }).lean();
-    return formatDocs(docs);
+    await initDatabase();
+    const { rows } = await query('SELECT * FROM student_reports ORDER BY created_at DESC, id DESC');
+    return rows.map(formatReportRow);
   },
 
   createStudentReport: async (reportData) => {
-    await connectToDatabase();
-    const id = reportData.id || (await getNextId(StudentReport));
+    await initDatabase();
     const docsObj = reportData.documents || {};
-    const created = await StudentReport.create({
-      id,
-      name: String(reportData.name || '').trim(),
-      email: String(reportData.email || '').trim(),
-      father_name: String(reportData.father_name || '').trim(),
-      permanent_address: String(reportData.permanent_address || '').trim(),
-      current_address: String(reportData.current_address || '').trim(),
-      registration_number: String(reportData.registration_number || '').trim(),
-      admission_date: String(reportData.admission_date || '').trim(),
-      documents: {
-        payment_slips: docsObj.payment_slips || '',
-        '10th_cert': docsObj['10th_cert'] || '',
-        '10th_marksheet': docsObj['10th_marksheet'] || '',
-        '12th_cert': docsObj['12th_cert'] || '',
-        '12th_marksheet': docsObj['12th_marksheet'] || '',
-        grad_cert: docsObj.grad_cert || '',
-        grad_marksheet: docsObj.grad_marksheet || '',
-        lc: docsObj.lc || '',
-        rank_card: docsObj.rank_card || '',
-      },
-      status: reportData.status || 'Pending',
-      created_at: new Date().toISOString(),
-    });
-    return formatDoc(created);
+    const documents = {
+      payment_slips: docsObj.payment_slips || '',
+      '10th_cert': docsObj['10th_cert'] || '',
+      '10th_marksheet': docsObj['10th_marksheet'] || '',
+      '12th_cert': docsObj['12th_cert'] || '',
+      '12th_marksheet': docsObj['12th_marksheet'] || '',
+      grad_cert: docsObj.grad_cert || '',
+      grad_marksheet: docsObj.grad_marksheet || '',
+      lc: docsObj.lc || '',
+      rank_card: docsObj.rank_card || '',
+    };
+    const { rows } = await query(
+      `INSERT INTO student_reports (
+        name, email, father_name, permanent_address, current_address,
+        registration_number, admission_date, documents, status, created_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10)
+      RETURNING *`,
+      [
+        String(reportData.name || '').trim(),
+        String(reportData.email || '').trim(),
+        String(reportData.father_name || '').trim(),
+        String(reportData.permanent_address || '').trim(),
+        String(reportData.current_address || '').trim(),
+        String(reportData.registration_number || '').trim(),
+        String(reportData.admission_date || '').trim(),
+        JSON.stringify(documents),
+        reportData.status || 'Pending',
+        new Date().toISOString(),
+      ]
+    );
+    return formatReportRow(rows[0]);
   },
 
   deleteStudentReport: async (id) => {
-    await connectToDatabase();
-    const res = await StudentReport.findOneAndDelete(buildIdQuery(id));
-    return !!res;
+    await initDatabase();
+    return deleteById('student_reports', id);
+  },
+
+  // Management Committee
+  getManagementCommittee: async () => {
+    await initDatabase();
+    const { rows } = await query(
+      'SELECT * FROM management_committee ORDER BY order_seq ASC, id ASC'
+    );
+    return rows;
+  },
+
+  createManagementMember: async (data) => {
+    await initDatabase();
+    const orderSeq =
+      data.order_seq !== undefined && data.order_seq !== '' && !isNaN(Number(data.order_seq))
+        ? Number(data.order_seq)
+        : 99;
+    const { rows } = await query(
+      `INSERT INTO management_committee (name, designation, organization, committee_role, image_url, order_seq, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING *`,
+      [
+        String(data.name || '').trim(),
+        String(data.designation || '').trim(),
+        String(data.organization || '').trim(),
+        String(data.committee_role || 'Member').trim(),
+        data.image_url || null,
+        orderSeq,
+        new Date().toISOString(),
+      ]
+    );
+    return rows[0];
+  },
+
+  updateManagementMember: async (id, data) => {
+    await initDatabase();
+    const numId = parsePositiveInt(id);
+    if (!numId) return null;
+
+    const existing = await query(
+      'SELECT * FROM management_committee WHERE id = $1 LIMIT 1',
+      [numId]
+    );
+    if (existing.rows.length === 0) return null;
+    const cur = existing.rows[0];
+
+    const orderSeq =
+      data.order_seq !== undefined && data.order_seq !== '' && !isNaN(Number(data.order_seq))
+        ? Number(data.order_seq)
+        : cur.order_seq;
+
+    const { rows } = await query(
+      `UPDATE management_committee
+       SET name = $1, designation = $2, organization = $3, committee_role = $4, image_url = $5, order_seq = $6
+       WHERE id = $7
+       RETURNING *`,
+      [
+        data.name !== undefined ? String(data.name).trim() : cur.name,
+        data.designation !== undefined ? String(data.designation).trim() : cur.designation,
+        data.organization !== undefined ? String(data.organization).trim() : (cur.organization || ''),
+        data.committee_role !== undefined ? String(data.committee_role).trim() : cur.committee_role,
+        data.image_url !== undefined ? data.image_url : cur.image_url,
+        orderSeq,
+        numId,
+      ]
+    );
+    return rows[0];
+  },
+
+  deleteManagementMember: async (id) => {
+    await initDatabase();
+    return deleteById('management_committee', id);
+  },
+
+  // Careers & Job Applications
+  getCareers: async (activeOnly = false) => {
+    await initDatabase();
+    const sql = activeOnly
+      ? 'SELECT * FROM careers WHERE COALESCE(is_active, 1) <> 0 ORDER BY created_at DESC, id DESC'
+      : 'SELECT * FROM careers ORDER BY created_at DESC, id DESC';
+    const { rows } = await query(sql);
+    return rows;
+  },
+
+  createCareer: async (data) => {
+    await initDatabase();
+    const isActive = data.is_active !== undefined ? (data.is_active ? 1 : 0) : 1;
+    const { rows } = await query(
+      `INSERT INTO careers (
+        title, department, location, job_type, description,
+        requirements, closing_date, is_active, created_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      RETURNING *`,
+      [
+        String(data.title || '').trim(),
+        String(data.department || '').trim(),
+        String(data.location || 'MICM Campus, Bhubaneswar').trim(),
+        String(data.job_type || 'Full-Time').trim(),
+        String(data.description || '').trim(),
+        String(data.requirements || '').trim(),
+        String(data.closing_date || '').trim(),
+        isActive,
+        new Date().toISOString(),
+      ]
+    );
+    return rows[0];
+  },
+
+  deleteCareer: async (id) => {
+    await initDatabase();
+    return deleteById('careers', id);
+  },
+
+  getCareerApplications: async () => {
+    await initDatabase();
+    const { rows } = await query(
+      `SELECT ca.*, COALESCE(NULLIF(ca.job_title, ''), c.title, '') AS job_title
+       FROM career_applications ca
+       LEFT JOIN careers c ON ca.career_id = c.id
+       ORDER BY ca.created_at DESC, ca.id DESC`
+    );
+    return rows;
+  },
+
+  createCareerApplication: async (data) => {
+    await initDatabase();
+    const careerId = parsePositiveInt(data.career_id);
+    let jobTitle = String(data.job_title || '').trim();
+    if (!jobTitle && careerId) {
+      const cRes = await query('SELECT title FROM careers WHERE id = $1 LIMIT 1', [careerId]);
+      if (cRes.rows.length > 0) jobTitle = cRes.rows[0].title;
+    }
+    const { rows } = await query(
+      `INSERT INTO career_applications (
+        career_id, job_title, full_name, email, phone,
+        qualification, experience, resume_url, cover_letter, status, created_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      RETURNING *`,
+      [
+        careerId,
+        jobTitle,
+        String(data.full_name || '').trim(),
+        String(data.email || '').trim(),
+        String(data.phone || '').trim(),
+        String(data.qualification || '').trim(),
+        String(data.experience || '').trim(),
+        String(data.resume_url || '').trim(),
+        String(data.cover_letter || '').trim(),
+        String(data.status || 'Submitted').trim(),
+        new Date().toISOString(),
+      ]
+    );
+    return rows[0];
+  },
+
+  deleteCareerApplication: async (id) => {
+    await initDatabase();
+    return deleteById('career_applications', id);
   },
 
   // Dashboard Stats
   getDashboardStats: async () => {
-    await connectToDatabase();
-    const [
-      enquiries_total,
-      applications_total,
-      active_notices,
-      grievances_total,
-      faculty_members,
-      banners_total,
-      trainings_total,
-      announcements_total,
-      placements_total,
-      coop_news_total,
-      quick_links_total,
-      placement_stats_total,
-      recruiters_total,
-      internships_total,
-      campus_events_total,
-      alumni_total,
-      alumni_requests_total,
-      gallery_total,
-      reports_total,
-      student_reports_total
-    ] = await Promise.all([
-      Enquiry.countDocuments(),
-      Application.countDocuments(),
-      Notice.countDocuments({ is_active: { $ne: 0 } }),
-      Grievance.countDocuments(),
-      Faculty.countDocuments(),
-      Banner.countDocuments(),
-      Training.countDocuments(),
-      Announcement.countDocuments(),
-      Placement.countDocuments(),
-      CoopNews.countDocuments(),
-      QuickLink.countDocuments(),
-      PlacementStat.countDocuments(),
-      Recruiter.countDocuments(),
-      Internship.countDocuments(),
-      CampusEvent.countDocuments(),
-      Alumni.countDocuments(),
-      AlumniRequest.countDocuments(),
-      Gallery.countDocuments(),
-      Report.countDocuments(),
-      StudentReport.countDocuments()
-    ]);
+    await initDatabase();
+    const { rows } = await query(`
+      SELECT
+        (SELECT COUNT(*)::int FROM enquiries) AS enquiries_total,
+        (SELECT COUNT(*)::int FROM applications) AS applications_total,
+        (SELECT COUNT(*)::int FROM notices WHERE COALESCE(is_active, 1) <> 0) AS active_notices,
+        (SELECT COUNT(*)::int FROM grievances) AS grievances_total,
+        (SELECT COUNT(*)::int FROM faculty) AS faculty_members,
+        (SELECT COUNT(*)::int FROM banners) AS banners_total,
+        (SELECT COUNT(*)::int FROM trainings) AS trainings_total,
+        (SELECT COUNT(*)::int FROM announcements) AS announcements_total,
+        (SELECT COUNT(*)::int FROM placements) AS placements_total,
+        (SELECT COUNT(*)::int FROM coop_news) AS coop_news_total,
+        (SELECT COUNT(*)::int FROM quick_links) AS quick_links_total,
+        (SELECT COUNT(*)::int FROM placement_stats) AS placement_stats_total,
+        (SELECT COUNT(*)::int FROM recruiters) AS recruiters_total,
+        (SELECT COUNT(*)::int FROM internships) AS internships_total,
+        (SELECT COUNT(*)::int FROM campus_events) AS campus_events_total,
+        (SELECT COUNT(*)::int FROM alumni) AS alumni_total,
+        (SELECT COUNT(*)::int FROM alumni_requests) AS alumni_requests_total,
+        (SELECT COUNT(*)::int FROM gallery) AS gallery_total,
+        (SELECT COUNT(*)::int FROM reports) AS reports_total,
+        (SELECT COUNT(*)::int FROM student_reports) AS student_reports_total,
+        (SELECT COUNT(*)::int FROM management_committee) AS management_committee_total,
+        (SELECT COUNT(*)::int FROM careers) AS careers_total,
+        (SELECT COUNT(*)::int FROM career_applications) AS career_applications_total
+    `);
 
     return {
-      enquiries_total,
-      applications_total,
-      active_notices,
-      grievances_total,
-      faculty_members,
-      banners_total,
-      trainings_total,
-      announcements_total,
-      placements_total,
-      coop_news_total,
-      quick_links_total,
-      placement_stats_total,
-      recruiters_total,
-      internships_total,
-      campus_events_total,
-      alumni_total,
-      alumni_requests_total,
-      gallery_total,
-      reports_total,
-      student_reports_total,
-      server_status: "Online (MongoDB Atlas & Next.js)",
-      last_backup: new Date().toLocaleString('en-GB')
+      ...rows[0],
+      server_status: 'Online (AWS RDS PostgreSQL & Next.js)',
+      last_backup: new Date().toLocaleString('en-GB'),
     };
-  }
+  },
 };
 
 export default db;

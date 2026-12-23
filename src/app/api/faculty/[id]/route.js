@@ -26,6 +26,11 @@ export async function PUT(request, { params }) {
   try {
     const body = await request.json();
     const updates = { ...body };
+    if (body.staff_type !== undefined) updates.staff_type = body.staff_type;
+    if (body.father_name !== undefined) updates.father_name = body.father_name;
+    if (body.dob !== undefined) updates.dob = body.dob;
+    if (body.appointment_type !== undefined) updates.appointment_type = body.appointment_type;
+    if (body.mobile_no !== undefined) updates.mobile_no = body.mobile_no;
     if (body.bio_overview !== undefined) updates.bio_overview = body.bio_overview;
     if (body.badge_role !== undefined) updates.badge_role = body.badge_role;
     if (body.badge_affiliation !== undefined) updates.badge_affiliation = body.badge_affiliation;

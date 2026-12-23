@@ -11,17 +11,113 @@ import {
   ArrowRight,
   Calendar,
   ShieldCheck,
-  Laptop,
-  Sprout,
-  Fish,
-  Milk,
-  Landmark,
   Clock,
-  Building2,
   Compass,
   PhoneCall,
-  Download, // <-- Added for DGR PDFs
+  Download,
+  IndianRupee,
+  MapPin,
+  FileCheck2,
+  Sparkles,
 } from "lucide-react";
+
+const DGR_COMMON_INFO = {
+  fee: "₹20,800.00 per participant",
+  vacancies: "50 per course",
+  location: "MICM, Bhubaneswar, Odisha",
+  nsqf: "Non-NSQF (Yes)",
+  institute: "MICM Bhubaneswar",
+  evaluation: "Assignment, G.D. and Examination",
+};
+
+const DGR_GENERAL_FACILITIES = [
+  "Study materials and Study Kit",
+  "Hostel facility at subsidised rates",
+  "Academic Environment by experts of Academia and Industry invited from other Organisations of repute",
+  "Pedagogy: Lecture, Case studies, Study Visit and Computer Applications",
+  "Library Facility: Books and Journals",
+  "Special sessions on CV Writing & Mock Interview to make them Industry Ready",
+];
+
+const DGR_COURSES_2027_28 = [
+  {
+    code: "DGR-01",
+    title: "Certificate Course in Small Business and Rural Entrepreneurship",
+    duration: "14 Weeks",
+    dates: "08.04.2027 to 15.07.2027",
+    curriculum:
+      "Small Business: Concept, Modalities, MSME Schemes, Project preparation & approval process, Legal aspects. Rural Entrepreneurship: Concept, opportunities of need-based and innovative business, Market identification & Marketing Strategies, Computerisation, Investment Portfolios, Accounting and Auditing. Evaluation: Assignment, G.D. and Examination.",
+    syllabusPdf: "https://www.micm.ac.in/wp-content/uploads/2025/06/MC.pdf",
+  },
+  {
+    code: "DGR-02",
+    title: "Certificate Course in Retail Management through Entrepreneurship Model",
+    duration: "14 Weeks",
+    dates: "20.06.2027 to 26.09.2027",
+    curriculum:
+      "Retail Management: Theory and practice, Modalities, MSME Schemes, Legal aspects. Entrepreneurship: Concept, opportunities of need-based and innovative business, Market identification & Marketing Strategies, Computerisation, Investment Portfolios, Accounting and Auditing. Evaluation: Assignment, G.D. and Examination.",
+    syllabusPdf:
+      "https://www.micm.ac.in/wp-content/uploads/2024/01/Retail-Mangement-syllabus.pdf",
+  },
+  {
+    code: "DGR-03",
+    title:
+      "Certificate Course in Financial Accounting using Tally in Retail Management through Entrepreneurship Model",
+    duration: "14 Weeks",
+    dates: "09.07.2027 to 15.10.2027",
+    curriculum:
+      "Financial Accounting: Concept of Double Entry System, Day-book, Ledger, Journal, Trial Balance, Balance-Sheet Preparation, Management Accounting, Audit Compliance. Entrepreneurship: opportunities of need-based and innovative Retail business, Digital marketing, retailing and Accounts keeping using Tally. Evaluation: Assignment, G.D. and Examination.",
+    syllabusPdf: null,
+  },
+  {
+    code: "DGR-04",
+    title: "Certificate Course in Computer Application and Accounting Management",
+    duration: "12 Weeks",
+    dates: "04.09.2027 to 27.11.2027",
+    curriculum:
+      "Accounting Management: Double Entry System, Day-book, Ledger, Journal, Trial Balance, Balance-Sheet, Management Accounting & Audit Compliance. Computer Application: Basics, Word, Excel, PowerPoint, Keeping Records, Web-based searching. Evaluation: Assignment, G.D. and Examination.",
+    syllabusPdf:
+      "https://www.micm.ac.in/wp-content/uploads/2024/01/COMPUTER-APPLICATION-AND-ACCOUNTING-MAGEMENT-1.pdf",
+  },
+  {
+    code: "DGR-05",
+    title: "Certificate Course in Retail Management",
+    duration: "12 Weeks",
+    dates: "05.11.2027 to 28.01.2028",
+    curriculum:
+      "Retail Business: Concept, Modalities, MSME Scheme, Project preparation & approval, Legal aspects. Rural Entrepreneurship & Marketing Strategies. Computer Application: Basics, Word, Excel, PowerPoint, Keeping Records, Web-Based searching. Evaluation: Assignment, G.D. and Examination.",
+    syllabusPdf: null,
+  },
+  {
+    code: "DGR-06",
+    title:
+      "Certificate Course in Agriculture and Allied (Dairy, Fishery, Poultry) Business Management",
+    duration: "14 Weeks",
+    dates: "02.01.2028 to 26.03.2028",
+    curriculum:
+      "Agricultural Business: Concept, Business Opportunities for Agricultural and Horticultural produces, Warehousing, Central & State Govt Schemes, Project preparation, Finance, Marketing, Legal & Accounting aspects. Allied Business: Dairy, Fishery and Poultry farming business—Production, preservation, value addition and Marketing. Evaluation: Assignment, G.D. and Examination.",
+    syllabusPdf: null,
+  },
+];
+
+const DGR_OFFICIAL_SYLLABUS_PDFS = [
+  {
+    title: "Certificate Course in Small Business / Rural Entrepreneurship",
+    url: "https://www.micm.ac.in/wp-content/uploads/2025/06/MC.pdf",
+  },
+  {
+    title: "Certificate Course in Retail Management Through Entrepreneurship Model",
+    url: "https://www.micm.ac.in/wp-content/uploads/2024/01/Retail-Mangement-syllabus.pdf",
+  },
+  {
+    title: "Certificate Course in Resettlement 'O' Level",
+    url: "https://www.micm.ac.in/wp-content/uploads/2024/01/Certificate-Course-in-Resettlement-%E2%80%98O-Level.pdf",
+  },
+  {
+    title: "Certificate Course in Computer Applications and Accounting Management",
+    url: "https://www.micm.ac.in/wp-content/uploads/2024/01/COMPUTER-APPLICATION-AND-ACCOUNTING-MAGEMENT-1.pdf",
+  },
+];
 
 const TRAINING_PROGRAMS = {
   cooperative: {
@@ -159,24 +255,24 @@ const TRAINING_PROGRAMS = {
     badge: "Ministry of Defence & NCCT Collaboration",
     title: "DGR Programmes (Directorate General Resettlement)",
     subtitle:
-      "Dedicated resettlement certificate programmes empowering retiring and transitioning Indian Armed Forces personnel for successful second careers in corporate management, retail, and entrepreneurship.",
+      "Dedicated resettlement certificate programmes empowering retiring and transitioning Indian Armed Forces personnel for successful second careers in corporate management, retail, accounting, and agri-business entrepreneurship.",
     heroImage:
       "https://images.unsplash.com/photo-1521737604893-d14cc237f11d?auto=format&fit=crop&w=1800&q=80",
-    duration: "12 to 24 Weeks (DGR Approved Batches)",
-    mode: "Full-Time Classroom & Industry Projects",
+    duration: "12 to 14 Weeks (2027-28 Proposed Batches)",
+    mode: "Full-Time Classroom, Case Studies & Study Visits",
     certification: "DGR & NCCT Joint Certificate",
     overviewTitle: "Transitioning Defense Leaders into Enterprise & Management",
     overviewParagraphs: [
       "Empanelled with the Directorate General Resettlement (DGR), Ministry of Defence, Government of India, MICM Bhubaneswar conducts specialized resettlement management courses tailored specifically for JCOs, ORs, and transitioning defense personnel.",
-      "Leveraging their discipline, operational resilience, and leadership experience, our curriculum provides structured grounding in modern business administration, supply chain logistics, cooperative agribusiness, financial planning, and venture creation.",
+      "Leveraging their discipline, operational resilience, and leadership experience, our 2027-28 certificate courses provide structured grounding in modern small business management, retail operations, Tally financial accounting, computer applications, MSME project preparation, and agri-allied entrepreneurship.",
     ],
     keyModules: [
-      "Business Communication, Corporate Etiquette & MS Office Suite",
-      "Supply Chain, Logistics & Warehouse Operations Management",
-      "Retail Store Operations, Inventory & E-Commerce Fundamentals",
-      "Entrepreneurship Development, MSME Loans & DPR Preparation",
-      "Agri-Business, Dairy & Cooperative Enterprise Models",
-      "Human Resource Supervision, Industrial Security & Labor Laws",
+      "Small Business, MSME Schemes & DPR Approval Process",
+      "Retail Store Management & Digital Marketing Strategies",
+      "Financial Accounting using Tally & Audit Compliance",
+      "Computer Applications (Word, Excel, PowerPoint & Web Records)",
+      "Agriculture, Dairy, Fishery & Poultry Enterprise Models",
+      "CV Writing, Mock Interviews & Industry Placement Readiness",
     ],
     targetAudience: [
       {
@@ -185,11 +281,11 @@ const TRAINING_PROGRAMS = {
       },
       {
         title: "Ex-Servicemen (ESM) Entrepreneurs",
-        desc: "Veterans planning to launch security agencies, retail franchises, transport logistics, or agri-ventures.",
+        desc: "Veterans planning to launch retail franchises, MSME ventures, accounting services, or agri-allied enterprises.",
       },
       {
         title: "Junior Commissioned Officers (JCOs / Equivalents)",
-        desc: "Transitioning supervisory leaders seeking corporate administration and operations manager roles.",
+        desc: "Transitioning supervisory leaders seeking corporate administration, accounts, and operations manager roles.",
       },
       {
         title: "Defense Welfare & Resettlement Nominees",
@@ -397,90 +493,216 @@ export default function TrainingDetail({ slug }) {
         </div>
       </section>
 
-      {/* ======================================================== 
-          2.5 DGR SPECIFIC COURSES (Only shows for DGR)
+      {/* ========================================================
+          2.5 DGR SPECIFIC CERTIFICATE COURSES (2027-28) & SYLLABI
       ======================================================== */}
       {cleanSlug === "dgr" && (
-        <section className="py-16 bg-white border-b border-slate-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="text-center max-w-2xl mx-auto mb-10">
-              <span className="text-xs font-bold uppercase tracking-widest text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full">
-                Directorate General Resettlement (DGR) Courses
+        <section className="py-16 sm:py-20 bg-white border-b border-slate-200">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+            {/* Section Heading */}
+            <div className="text-center max-w-3xl mx-auto">
+              <span className="text-xs font-bold uppercase tracking-widest text-amber-700 bg-amber-50 border border-amber-200 px-3.5 py-1 rounded-full">
+                Proposed DGR Certificate Courses (2027–28)
               </span>
               <h2 className="font-serif text-2xl sm:text-3xl font-extrabold text-[#0B1B3D] mt-3">
-                Approved DGR Certificate Programmes
+                DGR Approved Resettlement Certificate Courses (2027–28)
               </h2>
               <p className="text-sm text-slate-600 mt-2">
-                Download the official syllabi for the specialized resettlement
-                courses conducted at MICM Bhubaneswar.
+                6 specialized resettlement courses conducted at MICM Bhubaneswar with standardized
+                tuition fee, hostel support, and DGR evaluation framework.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Course 1 */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-5 bg-slate-50 border border-slate-200 rounded-lg hover:shadow-md transition-shadow gap-4">
-                <div className="font-bold text-sm text-[#0B1B3D]">
-                  Certificate Course in Small Business / Rural Entrepreneurship
+            {/* Common Fee, Seats, Location & NSQF Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              <div className="bg-sky-50/70 border border-sky-200 rounded-xl p-4">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#0288D1] flex items-center gap-1.5">
+                  <IndianRupee className="w-3.5 h-3.5" />
+                  <span>Common Course Fee</span>
                 </div>
-                <a
-                  href="https://www.micm.ac.in/wp-content/uploads/2025/06/MC.pdf"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 bg-[#0288D1] hover:bg-[#0277bd] text-white rounded font-bold text-xs shadow-sm transition-colors"
+                <div className="mt-1 font-serif text-lg font-extrabold text-[#0B1B3D]">
+                  {DGR_COMMON_INFO.fee}
+                </div>
+              </div>
+              <div className="bg-amber-50/80 border border-amber-200 rounded-xl p-4">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700 flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5" />
+                  <span>Vacancies / Seats</span>
+                </div>
+                <div className="mt-1 font-serif text-lg font-extrabold text-[#0B1B3D]">
+                  {DGR_COMMON_INFO.vacancies}
+                </div>
+              </div>
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-[#0288D1]" />
+                  <span>Training Location</span>
+                </div>
+                <div className="mt-1 font-bold text-sm text-[#0B1B3D]">
+                  {DGR_COMMON_INFO.location}
+                </div>
+              </div>
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                  <FileCheck2 className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>NSQF Alignment</span>
+                </div>
+                <div className="mt-1 font-bold text-sm text-[#0B1B3D]">
+                  {DGR_COMMON_INFO.nsqf}
+                </div>
+              </div>
+              <div className="bg-[#0B1B3D] text-white border border-[#1a3365] rounded-xl p-4">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#FFC107]">
+                  Conducting Institute
+                </div>
+                <div className="mt-1 font-bold text-sm text-white">
+                  {DGR_COMMON_INFO.institute}
+                </div>
+                <div className="text-[11px] text-slate-300 mt-0.5">
+                  NCCT, Ministry of Cooperation
+                </div>
+              </div>
+            </div>
+
+            {/* 6 Proposed Courses Cards + Schedule Table */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {DGR_COURSES_2027_28.map((course, idx) => (
+                <div
+                  key={course.code}
+                  className="bg-slate-50 border border-slate-200 rounded-2xl p-6 hover:shadow-lg transition-all flex flex-col justify-between"
                 >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>View PDF</span>
-                </a>
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                      <span className="px-2.5 py-1 rounded bg-[#0B1B3D] text-[#FFC107] text-[11px] font-mono font-extrabold">
+                        Course {idx + 1} &bull; {course.code}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-100 text-[#0B1B3D] border border-sky-200">
+                          <Clock className="w-3 h-3 text-[#0288D1]" />
+                          <span>{course.duration}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-200">
+                          <Calendar className="w-3 h-3" />
+                          <span>{course.dates}</span>
+                        </span>
+                      </div>
+                    </div>
+
+                    <h3 className="font-serif text-lg sm:text-xl font-bold text-[#0B1B3D] leading-snug">
+                      {course.title}
+                    </h3>
+
+                    <div className="mt-3 bg-white border border-slate-200 rounded-xl p-4">
+                      <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#0288D1] mb-1.5">
+                        Subject / Objective &amp; Curriculum
+                      </div>
+                      <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                        {course.curriculum}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-600 font-semibold">
+                      <span>Seats: <strong className="text-[#0B1B3D]">50</strong></span>
+                      <span>Fee: <strong className="text-emerald-700">₹20,800.00</strong></span>
+                      <span>NSQF: <strong className="text-[#0B1B3D]">Non-NSQF (Yes)</strong></span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {course.syllabusPdf && (
+                        <a
+                          href={course.syllabusPdf}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0288D1] hover:bg-[#0277bd] text-white rounded font-bold text-[11px] shadow-2xs transition-colors"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Syllabus PDF</span>
+                        </a>
+                      )}
+                      <Link
+                        href={`/contact?programme=${encodeURIComponent(course.title)}`}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#FFC107] hover:bg-amber-400 text-[#0B1B3D] rounded font-bold text-[11px] transition-colors"
+                      >
+                        <span>Enquire</span>
+                        <ArrowRight className="w-3 h-3" />
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* General Facilities Common to All 6 Courses */}
+            <div className="bg-gradient-to-br from-[#0B1B3D] to-[#132c5e] text-white rounded-2xl p-6 sm:p-8 shadow-md">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-white/15">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#FFC107]">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Included Across All 6 DGR Courses</span>
+                  </span>
+                  <h3 className="font-serif text-xl sm:text-2xl font-bold text-white mt-1">
+                    General Facilities Provided to Participants
+                  </h3>
+                </div>
+                <span className="text-xs font-semibold text-slate-300 bg-white/10 px-3 py-1.5 rounded-lg border border-white/15 self-start sm:self-auto">
+                  Evaluation: {DGR_COMMON_INFO.evaluation}
+                </span>
               </div>
 
-              {/* Course 2 */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-5 bg-slate-50 border border-slate-200 rounded-lg hover:shadow-md transition-shadow gap-4">
-                <div className="font-bold text-sm text-[#0B1B3D]">
-                  Certificate Course in Retail Management Through
-                  Entrepreneurship Model
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {DGR_GENERAL_FACILITIES.map((facility, i) => (
+                  <div
+                    key={i}
+                    className="flex items-start gap-3 bg-white/10 border border-white/15 rounded-xl p-4"
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-[#FFC107] shrink-0 mt-0.5" />
+                    <span className="text-xs sm:text-sm text-slate-100 leading-relaxed font-medium">
+                      {facility}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Previously Added 4 Official DGR Syllabus PDF Links */}
+            <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 sm:p-8">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
+                <div>
+                  <h3 className="font-serif text-xl font-bold text-[#0B1B3D]">
+                    Official DGR Syllabus PDF Downloads
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                    Download the official curriculum PDFs issued for DGR resettlement courses at
+                    MICM Bhubaneswar.
+                  </p>
                 </div>
-                <a
-                  href="https://www.micm.ac.in/wp-content/uploads/2024/01/Retail-Mangement-syllabus.pdf"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 bg-[#0288D1] hover:bg-[#0277bd] text-white rounded font-bold text-xs shadow-sm transition-colors"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>View PDF</span>
-                </a>
+                <span className="text-xs font-bold text-[#0288D1] bg-sky-50 border border-sky-200 px-3 py-1 rounded-full self-start sm:self-auto">
+                  4 Syllabus Documents
+                </span>
               </div>
 
-              {/* Course 3 */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-5 bg-slate-50 border border-slate-200 rounded-lg hover:shadow-md transition-shadow gap-4">
-                <div className="font-bold text-sm text-[#0B1B3D]">
-                  Certificate Course in Resettlement 'O' Level
-                </div>
-                <a
-                  href="https://www.micm.ac.in/wp-content/uploads/2024/01/Certificate-Course-in-Resettlement-%E2%80%98O-Level.pdf"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 bg-[#0288D1] hover:bg-[#0277bd] text-white rounded font-bold text-xs shadow-sm transition-colors"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>View PDF</span>
-                </a>
-              </div>
-
-              {/* Course 4 */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-5 bg-slate-50 border border-slate-200 rounded-lg hover:shadow-md transition-shadow gap-4">
-                <div className="font-bold text-sm text-[#0B1B3D]">
-                  Certificate Course in Computer Applications and Accounting
-                  Management
-                </div>
-                <a
-                  href="https://www.micm.ac.in/wp-content/uploads/2024/01/COMPUTER-APPLICATION-AND-ACCOUNTING-MAGEMENT-1.pdf"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 bg-[#0288D1] hover:bg-[#0277bd] text-white rounded font-bold text-xs shadow-sm transition-colors"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>View PDF</span>
-                </a>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {DGR_OFFICIAL_SYLLABUS_PDFS.map((pdf, idx) => (
+                  <div
+                    key={idx}
+                    className="flex flex-col sm:flex-row items-start sm:items-center justify-between p-4 bg-white border border-slate-200 rounded-xl hover:shadow-md transition-shadow gap-4"
+                  >
+                    <div className="font-bold text-sm text-[#0B1B3D]">
+                      {pdf.title}
+                    </div>
+                    <a
+                      href={pdf.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 bg-[#0288D1] hover:bg-[#0277bd] text-white rounded font-bold text-xs shadow-sm transition-colors"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>View PDF</span>
+                    </a>
+                  </div>
+                ))}
               </div>
             </div>
           </div>

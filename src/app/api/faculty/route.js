@@ -22,6 +22,11 @@ export async function POST(request) {
     const body = await request.json();
     const member = await db.createFaculty({
       ...body,
+      staff_type: body.staff_type ?? "teaching",
+      father_name: body.father_name ?? "",
+      dob: body.dob ?? "",
+      appointment_type: body.appointment_type ?? "",
+      mobile_no: body.mobile_no ?? "",
       bio_overview: body.bio_overview ?? body.bio ?? "",
       badge_role: body.badge_role ?? "Post-Graduate & Executive Mentorship",
       badge_affiliation: body.badge_affiliation ?? "National Council for Cooperative Training (NCCT)",

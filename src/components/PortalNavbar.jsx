@@ -28,6 +28,8 @@ export default function PortalNavbar() {
     pathname.startsWith("/mous") ||
     pathname.startsWith("/directors-desk");
 
+  const isCommitteeActive = pathname.startsWith("/management-committee");
+
   const isAdmissionsActive =
     pathname.startsWith("/apply") || pathname.startsWith("/admission-faqs");
 
@@ -38,7 +40,8 @@ export default function PortalNavbar() {
     pathname.startsWith("/training") ||
     pathname.startsWith("/cooperative-training");
 
-  const isFacultyActive = pathname.startsWith("/faculty");
+  const isEmployeesActive =
+    pathname.startsWith("/faculty") || pathname.startsWith("/employees");
   const isFacilitiesActive = pathname.startsWith("/facilities");
 
   const isStudentLifeActive =
@@ -48,6 +51,7 @@ export default function PortalNavbar() {
 
   const isGalleryActive = pathname.startsWith("/gallery");
   const isAlumniActive = pathname.startsWith("/alumni");
+  const isCareersActive = pathname.startsWith("/careers");
   const isContactActive = pathname.startsWith("/contact");
 
   const navItemClass = (active) =>
@@ -124,6 +128,14 @@ export default function PortalNavbar() {
                 </div>
               )}
             </div>
+
+            {/* Management Committee (Top-Level Tab) */}
+            <Link
+              href="/management-committee"
+              className={navItemClass(isCommitteeActive)}
+            >
+              Management Committee
+            </Link>
 
             {/* 3. Admissions */}
             <Link href="/apply" className={navItemClass(isAdmissionsActive)}>
@@ -219,9 +231,9 @@ export default function PortalNavbar() {
               )}
             </div>
 
-            {/* 6. Faculty */}
-            <Link href="/faculty" className={navItemClass(isFacultyActive)}>
-              Faculty
+            {/* 6. Employees */}
+            <Link href="/faculty" className={navItemClass(isEmployeesActive)}>
+              Employees
             </Link>
 
             {/* 7. Facilities */}
@@ -283,7 +295,12 @@ export default function PortalNavbar() {
               Alumni
             </Link>
 
-            {/* 11. Contact */}
+            {/* 11. Careers */}
+            <Link href="/careers" className={navItemClass(isCareersActive)}>
+              Careers
+            </Link>
+
+            {/* 12. Contact */}
             <Link href="/contact" className={navItemClass(isContactActive)}>
               Contact
             </Link>
@@ -399,6 +416,15 @@ export default function PortalNavbar() {
             )}
           </div>
 
+          {/* Management Committee (Top-Level Tab) */}
+          <Link
+            href="/management-committee"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block py-2 px-3 text-slate-800 font-bold hover:bg-slate-100 rounded"
+          >
+            Management Committee
+          </Link>
+
           {/* 3. Admissions */}
           <Link
             href="/apply"
@@ -497,13 +523,13 @@ export default function PortalNavbar() {
             )}
           </div>
 
-          {/* 6. Faculty */}
+          {/* 6. Employees */}
           <Link
             href="/faculty"
             onClick={() => setMobileMenuOpen(false)}
             className="block py-2 px-3 text-slate-800 font-bold hover:bg-slate-100 rounded"
           >
-            Faculty
+            Employees
           </Link>
 
           {/* 7. Facilities */}
@@ -574,7 +600,16 @@ export default function PortalNavbar() {
             Alumni
           </Link>
 
-          {/* 11. Contact */}
+          {/* 11. Careers */}
+          <Link
+            href="/careers"
+            onClick={() => setMobileMenuOpen(false)}
+            className="block py-2 px-3 text-slate-800 font-bold hover:bg-slate-100 rounded"
+          >
+            Careers
+          </Link>
+
+          {/* 12. Contact */}
           <Link
             href="/contact"
             onClick={() => setMobileMenuOpen(false)}

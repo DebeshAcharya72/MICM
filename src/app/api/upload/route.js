@@ -1,97 +1,116 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs';
-import path from 'path';
+import crypto from 'crypto';
+import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
 
-const IMGBB_API_KEY = process.env.IMGBB_API_KEY || "82a87af617d1c707521a576a9b9cab72";
+function getS3Config() {
+  const accessKeyId = (
+    process.env.AWS_ACCESS_KEY_ID ||
+    process.env.VITE_AWS_ACCESS_KEY_ID ||
+    ''
+  ).trim();
+  const secretAccessKey = (
+    process.env.AWS_SECRET_ACCESS_KEY ||
+    process.env.VITE_AWS_SECRET_ACCESS_KEY ||
+    ''
+  ).trim();
+  const region = (
+    process.env.AWS_REGION ||
+    process.env.VITE_AWS_REGION ||
+    'ap-south-1'
+  ).trim();
+  const bucket = (
+    process.env.S3_BUCKET_NAME ||
+    process.env.VITE_S3_BUCKET_NAME ||
+    'jsjcard-business'
+  ).trim();
+
+  return { accessKeyId, secretAccessKey, region, bucket };
+}
 
 export async function POST(request) {
-  console.log("--> [POST /api/upload] Incoming file upload request received");
+  console.log('--> [POST /api/upload] Incoming S3 file upload request received');
   try {
-    const formData = await request.formData();
-    const file = formData.get('image');
+    const { accessKeyId, secretAccessKey, region, bucket } = getS3Config();
 
-    console.log("--> [POST /api/upload] Extracted 'image' field:", file ? {
-      name: file.name,
-      size: file.size,
-      type: file.type
-    } : null);
+    if (!accessKeyId || !secretAccessKey || !bucket || accessKeyId.includes('*') || secretAccessKey.includes('*')) {
+      console.error('--> [POST /api/upload] Missing or masked AWS S3 credentials');
+      return NextResponse.json(
+        {
+          detail:
+            'AWS S3 credentials are missing or still contain masked "*" placeholders in environment variables.',
+        },
+        { status: 500 }
+      );
+    }
+
+    const formData = await request.formData();
+    const file = formData.get('image') || formData.get('file');
+
+    console.log(
+      '--> [POST /api/upload] Extracted file field:',
+      file && typeof file !== 'string'
+        ? { name: file.name, size: file.size, type: file.type }
+        : null
+    );
 
     if (!file || typeof file === 'string') {
-      console.error("--> [POST /api/upload] Error: No valid File object provided under 'image' key");
-      return NextResponse.json({ detail: "No valid image file provided" }, { status: 400 });
+      return NextResponse.json({ detail: "No valid file provided under 'image' field" }, { status: 400 });
     }
 
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
-    const base64Image = buffer.toString('base64');
 
-    // 1. Attempt upload to ImgBB
+    const safeName = (file.name || 'uploaded_file.png').replace(/[^a-zA-Z0-9._-]/g, '_');
+    const uniqueSuffix = crypto.randomUUID().slice(0, 8);
+    const key = `micm-uploads/${Date.now()}-${uniqueSuffix}-${safeName}`;
+    const contentType = file.type || 'application/octet-stream';
+
+    const s3 = new S3Client({
+      region,
+      credentials: {
+        accessKeyId,
+        secretAccessKey,
+      },
+    });
+
+    const baseParams = {
+      Bucket: bucket,
+      Key: key,
+      Body: buffer,
+      ContentType: contentType,
+    };
+
     try {
-      console.log(`--> [POST /api/upload] Uploading to ImgBB (key: ${IMGBB_API_KEY ? 'Present' : 'Missing'})...`);
-      
-      const imgbbForm = new FormData();
-      imgbbForm.append('image', base64Image);
-
-      const imgbbRes = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, {
-        method: 'POST',
-        body: imgbbForm
-      });
-
-      const imgbbData = await imgbbRes.json();
-      console.log("--> [POST /api/upload] ImgBB Response Status:", imgbbRes.status, "Success:", imgbbData?.success);
-
-      if (imgbbData && imgbbData.success && imgbbData.data && imgbbData.data.url) {
-        console.log("--> [POST /api/upload] ImgBB Upload Success! Direct URL:", imgbbData.data.url);
-        return NextResponse.json({
-          success: true,
-          url: imgbbData.data.url,
-          display_url: imgbbData.data.display_url || imgbbData.data.url,
-          source: 'imgbb'
-        });
+      await s3.send(new PutObjectCommand({ ...baseParams, ACL: 'public-read' }));
+    } catch (aclErr) {
+      const msg = String(aclErr?.name || '') + ' ' + String(aclErr?.message || '');
+      if (msg.includes('AccessControlListNotSupported') || msg.includes('ACL')) {
+        console.warn('--> [POST /api/upload] Bucket has ACLs disabled, retrying without ACL...');
+        await s3.send(new PutObjectCommand(baseParams));
       } else {
-        console.warn("--> [POST /api/upload] ImgBB returned error or rejected:", imgbbData?.error?.message || imgbbData);
+        throw aclErr;
       }
-    } catch (err) {
-      console.warn("--> [POST /api/upload] ImgBB network request failed:", err.message);
     }
 
-    // 2. Fallback: Save to local public/uploads directory (works for local development)
-    try {
-      const uploadsDir = path.join(process.cwd(), 'public', 'uploads');
-      if (!fs.existsSync(uploadsDir)) {
-        fs.mkdirSync(uploadsDir, { recursive: true });
-      }
+    const baseUrl = process.env.S3_PUBLIC_BASE_URL
+      ? process.env.S3_PUBLIC_BASE_URL.replace(/\/+$/, '')
+      : `https://${bucket}.s3.${region}.amazonaws.com`;
+    const s3Url = `${baseUrl}/${key}`;
 
-      const safeName = (file.name || 'uploaded_image.png').replace(/[^a-zA-Z0-9._-]/g, '_');
-      const filename = `${Date.now()}_${safeName}`;
-      const filePath = path.join(uploadsDir, filename);
-
-      fs.writeFileSync(filePath, buffer);
-      console.log("--> [POST /api/upload] Local fallback write succeeded:", filePath);
-
-      const localUrl = `/uploads/${filename}`;
-      return NextResponse.json({
-        success: true,
-        url: localUrl,
-        source: 'local_storage',
-        note: 'Saved locally as resilient fallback'
-      });
-    } catch (fsErr) {
-      console.warn("--> [POST /api/upload] Local filesystem write failed (serverless environment):", fsErr.message);
-      
-      // 3. Ultra-resilient Fallback: Return Base64 Data URL (ensures image is never lost on serverless platforms)
-      const mime = file.type || 'image/jpeg';
-      const dataUri = `data:${mime};base64,${base64Image}`;
-      console.log("--> [POST /api/upload] Returning Base64 Data URI fallback");
-      return NextResponse.json({
-        success: true,
-        url: dataUri,
-        source: 'data_uri',
-        note: 'Saved as inline data URI'
-      });
-    }
+    console.log('--> [POST /api/upload] S3 Upload Success! URL:', s3Url);
+    return NextResponse.json({
+      success: true,
+      url: s3Url,
+      display_url: s3Url,
+      key,
+      bucket,
+      source: 's3',
+    });
   } catch (error) {
-    console.error("--> [POST /api/upload] Unhandled Upload Error:", error);
-    return NextResponse.json({ detail: "Failed to upload image: " + error.message }, { status: 500 });
+    console.error('--> [POST /api/upload] S3 Upload Error:', error);
+    return NextResponse.json(
+      { detail: 'Failed to upload file to S3: ' + (error.message || 'Unknown error') },
+      { status: 500 }
+    );
   }
 }

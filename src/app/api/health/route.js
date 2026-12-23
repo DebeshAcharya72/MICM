@@ -5,6 +5,6 @@ export async function GET() {
     status: "healthy",
     service: "Madhusudan Institute of Co-operative Management (MICM) Next.js Full-Stack API",
     timestamp: new Date().toISOString(),
-    engine: "Next.js 14 App Router + Persistent JSON Store"
+    engine: "Next.js 14 App Router + AWS RDS PostgreSQL"
   });
 }

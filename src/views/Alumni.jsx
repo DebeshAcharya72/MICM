@@ -306,7 +306,7 @@ export default function Alumni() {
                       <div className="flex-1">
                         <label className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 font-semibold rounded cursor-pointer border border-slate-300 text-xs transition-colors">
                           <Camera className="w-3.5 h-3.5 text-[#0288D1]" />
-                          <span>{uploadingPhoto ? "Uploading to ImgBB..." : "Upload Photo"}</span>
+                          <span>{uploadingPhoto ? "Uploading to S3..." : "Upload Photo"}</span>
                           <input
                             type="file"
                             accept="image/*"
