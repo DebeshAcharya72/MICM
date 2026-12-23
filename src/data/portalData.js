@@ -30,21 +30,21 @@ export const portalData = {
         image: "/dignitaries/krishan-pal-gurjar.jpg",
       },
       {
-        name: "Smt. Minu Shukla Pathak IRS",
-        designation: "Secretary, NCCT",
-        image: "/dignitaries/minu-shukla-pathak.jpg",
-      },
-    ],
-    right: [
-      {
         name: "Dr. Ashish Kumar Bhutani, IAS",
         designation: "Secretary, Ministry of Cooperation",
         image: "/dignitaries/ashish-bhutani.jpg",
       },
+    ],
+    right: [
       {
         name: "Shri Siddharth Jain, IAS",
         designation: "Addl. Secretary, Ministry of Cooperation",
         image: "/dignitaries/siddharth-jain.jpg",
+      },
+      {
+        name: "Smt. Minu Shukla Pathak IRS",
+        designation: "Secretary, NCCT",
+        image: "/dignitaries/minu-shukla-pathak.jpg",
       },
       {
         name: "Dr. Sanjib Kumar Hota",
