@@ -102,7 +102,10 @@ export default function ManagementCommittee() {
               Home
             </Link>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-            <Link href="/about" className="hover:text-[#FFC107] transition-colors">
+            <Link
+              href="/about"
+              className="hover:text-[#FFC107] transition-colors"
+            >
               About Us
             </Link>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
@@ -119,10 +122,12 @@ export default function ManagementCommittee() {
                 Management Committee
               </h1>
               <p className="mt-4 text-sm sm:text-base text-slate-200 leading-relaxed">
-                Governing and advisory committee guiding academic excellence, executive training
-                programmes, cooperative development, and institutional governance at{" "}
+                Governing and advisory committee guiding academic excellence,
+                executive training programmes, cooperative development, and
+                institutional governance at{" "}
                 <span className="notranslate font-semibold text-white">
-                  Madhusudan Institute of Co-operative Management (MICM), Bhubaneswar
+                  Madhusudan Institute of Co-operative Management (MICM),
+                  Bhubaneswar
                 </span>
                 .
               </p>
@@ -151,8 +156,9 @@ export default function ManagementCommittee() {
                 <span>Constitution of the Management Committee</span>
               </h2>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Official roster of Management Committee members representing cooperative apex bodies,
-                academia, NABARD, and Government of Odisha ({members.length} members).
+                Official roster of Management Committee members representing
+                cooperative apex bodies, academia, NABARD, and Government of
+                Odisha ({members.length} members).
               </p>
             </div>
 
@@ -215,9 +221,12 @@ export default function ManagementCommittee() {
                         Member Name
                       </th>
                       <th className="py-4 px-5 border-r border-[#1a3365]">
-                        Designation / Organization &amp; Address
+                        {/* Designation / Organization &amp; Address */}
+                        Current Role
                       </th>
-                      <th className="py-4 px-5 w-44 text-center">Committee Role</th>
+                      <th className="py-4 px-5 w-44 text-center">
+                        Designation
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 text-sm">
@@ -258,7 +267,7 @@ export default function ManagementCommittee() {
                         <td className="py-4 px-5 text-center">
                           <span
                             className={`inline-flex items-center gap-1 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider border ${getRoleBadgeStyle(
-                              member.committee_role
+                              member.committee_role,
                             )}`}
                           >
                             <Award className="w-3 h-3 shrink-0" />
@@ -304,7 +313,7 @@ export default function ManagementCommittee() {
                     <div className="relative z-10 mt-3">
                       <span
                         className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${getRoleBadgeStyle(
-                          member.committee_role
+                          member.committee_role,
                         )}`}
                       >
                         <Award className="w-3 h-3" />
@@ -351,8 +360,8 @@ export default function ManagementCommittee() {
           {/* BOTTOM ACTION */}
           <div className="mt-10 pt-8 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4">
             <p className="text-xs text-slate-500">
-              Statutory constitution under the National Council for Cooperative Training (NCCT),
-              Ministry of Cooperation, Govt. of India.
+              Statutory constitution under the National Council for Cooperative
+              Training (NCCT), Ministry of Cooperation, Govt. of India.
             </p>
             <Link
               href="/about"

@@ -237,7 +237,7 @@ export default function Home() {
               return (
                 <div className="bg-white border border-slate-200 rounded-md shadow-xs p-4 flex flex-col sm:flex-row items-center sm:items-start gap-4 border-l-4 border-l-[#0288D1]">
                   <img
-                    src={director.image || "/dignitaries/p-kannaiah.jpg"}
+                    src={"/dignitaries/p-kannaiah.jpg"}
                     alt={director.name}
                     className="w-20 h-24 sm:w-24 sm:h-28 object-cover rounded-md border-2 border-amber-400 shrink-0 shadow-xs bg-slate-100"
                     loading="lazy"
@@ -247,13 +247,19 @@ export default function Home() {
                       DIRECTOR&apos;S MESSAGE
                     </span>
                     <h3 className="text-base sm:text-lg font-extrabold text-[#0B1B3D] leading-tight">
-                      {director.name}
+                      Dr. Sanjib Kumar Hota
                     </h3>
                     <p className="text-xs font-bold text-orange-600 mt-0.5">
-                      {director.designation}
+                      Director (I/C), MICM Bhubaneswar
                     </p>
                     <p className="text-xs sm:text-[13px] text-slate-600 mt-2 leading-relaxed">
-                      Welcome to Madhusudan Institute of Co-operative Management (MICM), Bhubaneswar &mdash; a premier national institute under NCCT, Ministry of Cooperation, Govt. of India. We are committed to developing value-driven leaders and strengthening the cooperative movement through excellence in management education, training, research, and consultancy.
+                      Welcome to Madhusudan Institute of Co-operative Management
+                      (MICM), Bhubaneswar &mdash; a premier national institute
+                      under NCCT, Ministry of Cooperation, Govt. of India. We
+                      are committed to developing value-driven leaders and
+                      strengthening the cooperative movement through excellence
+                      in management education, training, research, and
+                      consultancy.
                     </p>
                   </div>
                 </div>
@@ -316,7 +322,10 @@ export default function Home() {
                 <div className="p-3 divide-y divide-slate-100 max-h-[400px] overflow-y-auto text-xs flex-1">
                   {(announcements.length > 0 ? announcements : notices).map(
                     (item, idx) => (
-                      <div key={item.id || idx} className="py-2.5 px-1.5 space-y-1">
+                      <div
+                        key={item.id || idx}
+                        className="py-2.5 px-1.5 space-y-1"
+                      >
                         <a
                           href={item.pdf_url || item.link || "#"}
                           target="_blank"

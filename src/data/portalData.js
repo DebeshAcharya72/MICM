@@ -47,9 +47,9 @@ export const portalData = {
         image: "/dignitaries/minu-shukla-pathak.jpg",
       },
       {
-        name: "Dr. Sanjib Kumar Hota",
-        designation: "Director (I/C), MICM Bhubaneswar",
-        image: "/dignitaries/p-kannaiah.jpg",
+        name: "Board Of Managemant Committee",
+        // designation: "Director (I/C), MICM Bhubaneswar",
+        image: "/dignitaries/board-of-director.jpg",
       },
     ],
   },

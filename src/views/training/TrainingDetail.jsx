@@ -51,7 +51,8 @@ const DGR_COURSES_2027_28 = [
   },
   {
     code: "DGR-02",
-    title: "Certificate Course in Retail Management through Entrepreneurship Model",
+    title:
+      "Certificate Course in Retail Management through Entrepreneurship Model",
     duration: "14 Weeks",
     dates: "20.06.2027 to 26.09.2027",
     curriculum:
@@ -71,7 +72,8 @@ const DGR_COURSES_2027_28 = [
   },
   {
     code: "DGR-04",
-    title: "Certificate Course in Computer Application and Accounting Management",
+    title:
+      "Certificate Course in Computer Application and Accounting Management",
     duration: "12 Weeks",
     dates: "04.09.2027 to 27.11.2027",
     curriculum:
@@ -106,7 +108,8 @@ const DGR_OFFICIAL_SYLLABUS_PDFS = [
     url: "https://www.micm.ac.in/wp-content/uploads/2025/06/MC.pdf",
   },
   {
-    title: "Certificate Course in Retail Management Through Entrepreneurship Model",
+    title:
+      "Certificate Course in Retail Management Through Entrepreneurship Model",
     url: "https://www.micm.ac.in/wp-content/uploads/2024/01/Retail-Mangement-syllabus.pdf",
   },
   {
@@ -114,7 +117,8 @@ const DGR_OFFICIAL_SYLLABUS_PDFS = [
     url: "https://www.micm.ac.in/wp-content/uploads/2024/01/Certificate-Course-in-Resettlement-%E2%80%98O-Level.pdf",
   },
   {
-    title: "Certificate Course in Computer Applications and Accounting Management",
+    title:
+      "Certificate Course in Computer Applications and Accounting Management",
     url: "https://www.micm.ac.in/wp-content/uploads/2024/01/COMPUTER-APPLICATION-AND-ACCOUNTING-MAGEMENT-1.pdf",
   },
 ];
@@ -508,14 +512,15 @@ export default function TrainingDetail({ slug }) {
                 DGR Approved Resettlement Certificate Courses (2027–28)
               </h2>
               <p className="text-sm text-slate-600 mt-2">
-                6 specialized resettlement courses conducted at MICM Bhubaneswar with standardized
-                tuition fee, hostel support, and DGR evaluation framework.
+                6 specialized resettlement courses conducted at MICM Bhubaneswar
+                with standardized tuition fee, hostel support, and DGR
+                evaluation framework.
               </p>
             </div>
 
             {/* Common Fee, Seats, Location & NSQF Strip */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-              <div className="bg-sky-50/70 border border-sky-200 rounded-xl p-4">
+              {/* <div className="bg-sky-50/70 border border-sky-200 rounded-xl p-4">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-[#0288D1] flex items-center gap-1.5">
                   <IndianRupee className="w-3.5 h-3.5" />
                   <span>Common Course Fee</span>
@@ -532,7 +537,7 @@ export default function TrainingDetail({ slug }) {
                 <div className="mt-1 font-serif text-lg font-extrabold text-[#0B1B3D]">
                   {DGR_COMMON_INFO.vacancies}
                 </div>
-              </div>
+              </div> */}
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-4">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
                   <MapPin className="w-3.5 h-3.5 text-[#0288D1]" />
@@ -604,9 +609,19 @@ export default function TrainingDetail({ slug }) {
 
                   <div className="mt-4 pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-slate-600 font-semibold">
-                      <span>Seats: <strong className="text-[#0B1B3D]">50</strong></span>
-                      <span>Fee: <strong className="text-emerald-700">₹20,800.00</strong></span>
-                      <span>NSQF: <strong className="text-[#0B1B3D]">Non-NSQF (Yes)</strong></span>
+                      {/* <span>
+                        Seats: <strong className="text-[#0B1B3D]">50</strong>
+                      </span>
+                      <span>
+                        Fee:{" "}
+                        <strong className="text-emerald-700">₹20,800.00</strong>
+                      </span> */}
+                      <span>
+                        NSQF:{" "}
+                        <strong className="text-[#0B1B3D]">
+                          Non-NSQF (Yes)
+                        </strong>
+                      </span>
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -674,8 +689,8 @@ export default function TrainingDetail({ slug }) {
                     Official DGR Syllabus PDF Downloads
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-600 mt-1">
-                    Download the official curriculum PDFs issued for DGR resettlement courses at
-                    MICM Bhubaneswar.
+                    Download the official curriculum PDFs issued for DGR
+                    resettlement courses at MICM Bhubaneswar.
                   </p>
                 </div>
                 <span className="text-xs font-bold text-[#0288D1] bg-sky-50 border border-sky-200 px-3 py-1 rounded-full self-start sm:self-auto">

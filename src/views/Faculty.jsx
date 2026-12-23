@@ -38,7 +38,8 @@ function NonTeachingCard({ member }) {
       ? "Admin & Library"
       : member.department || "Non-Teaching Staff";
 
-  const isRegular = String(member.appointment_type || "").toLowerCase() === "regular";
+  const isRegular =
+    String(member.appointment_type || "").toLowerCase() === "regular";
 
   return (
     <div className="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-soft hover:shadow-premium transition-all duration-300 flex flex-col group hover:-translate-y-1">
@@ -54,7 +55,8 @@ function NonTeachingCard({ member }) {
               className="w-full h-full object-cover rounded-full"
               onError={(e) => {
                 e.target.style.display = "none";
-                if (e.target.nextSibling) e.target.nextSibling.style.display = "flex";
+                if (e.target.nextSibling)
+                  e.target.nextSibling.style.display = "flex";
               }}
             />
             <div
@@ -116,14 +118,16 @@ function NonTeachingCard({ member }) {
           </p>
 
           <div className="mt-3 text-xs text-slate-600 bg-slate-50 py-2.5 px-3 rounded-lg border border-slate-100 space-y-1.5 text-left">
-            {member.father_name && (
+            {/* {member.father_name && (
               <div className="flex items-center justify-between gap-2">
-                <span className="text-slate-400 font-semibold">Father&apos;s Name:</span>
+                <span className="text-slate-400 font-semibold">
+                  Father&apos;s Name:
+                </span>
                 <span className="font-medium text-slate-800 text-right">
                   {member.father_name}
                 </span>
               </div>
-            )}
+            )} */}
 
             <div className="flex items-center justify-between gap-2">
               <span className="text-slate-400 font-semibold">Appointment:</span>
@@ -138,7 +142,7 @@ function NonTeachingCard({ member }) {
               </span>
             </div>
 
-            {(member.mobile_no || member.phone) && (
+            {/* {(member.mobile_no || member.phone) && (
               <div className="flex items-center justify-between gap-2">
                 <span className="text-slate-400 font-semibold flex items-center gap-1">
                   <Phone className="w-3 h-3 text-[#0288D1]" />
@@ -159,9 +163,11 @@ function NonTeachingCard({ member }) {
                   <Calendar className="w-3 h-3 text-amber-500" />
                   <span>DOB:</span>
                 </span>
-                <span className="font-mono font-medium text-slate-700">{member.dob}</span>
+                <span className="font-mono font-medium text-slate-700">
+                  {member.dob}
+                </span>
               </div>
-            )}
+            )} */}
           </div>
         </div>
 
@@ -187,10 +193,14 @@ export default function Faculty() {
       .then((res) => {
         if (Array.isArray(res) && res.length > 0) {
           const teaching = res.filter((f) => f.staff_type !== "non_teaching");
-          const nonTeaching = res.filter((f) => f.staff_type === "non_teaching");
+          const nonTeaching = res.filter(
+            (f) => f.staff_type === "non_teaching",
+          );
 
           setTeachingStaff(teaching.length > 0 ? teaching : facultyData);
-          setNonTeachingStaff(nonTeaching.length > 0 ? nonTeaching : nonTeachingData);
+          setNonTeachingStaff(
+            nonTeaching.length > 0 ? nonTeaching : nonTeachingData,
+          );
         }
       })
       .catch(() => {})
@@ -198,10 +208,15 @@ export default function Faculty() {
   }, []);
 
   const technicalStaff = nonTeachingStaff.filter((s) =>
-    String(s.department || "").toLowerCase().includes("technical")
+    String(s.department || "")
+      .toLowerCase()
+      .includes("technical"),
   );
   const adminLibraryStaff = nonTeachingStaff.filter(
-    (s) => !String(s.department || "").toLowerCase().includes("technical")
+    (s) =>
+      !String(s.department || "")
+        .toLowerCase()
+        .includes("technical"),
   );
 
   return (
@@ -217,7 +232,10 @@ export default function Faculty() {
         />
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <nav className="flex items-center gap-2 text-xs font-semibold text-slate-400 mb-6">
-            <Link href="/" className="hover:text-brand-yellow transition-colors">
+            <Link
+              href="/"
+              className="hover:text-brand-yellow transition-colors"
+            >
               Home
             </Link>
             <ChevronRight className="w-3.5 h-3.5" />
@@ -232,9 +250,9 @@ export default function Faculty() {
               Our Employees
             </h1>
             <p className="mt-4 text-lg text-slate-300 leading-relaxed font-sans">
-              Dedicated faculty mentors, technical specialists, library staff, and administrative
-              personnel powering academic excellence and cooperative management training at MICM
-              Bhubaneswar.
+              Dedicated faculty mentors, technical specialists, library staff,
+              and administrative personnel powering academic excellence and
+              cooperative management training at MICM Bhubaneswar.
             </p>
           </div>
         </div>
@@ -247,14 +265,14 @@ export default function Faculty() {
             <div>
               <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-[#0288D1] bg-sky-50 border border-sky-200 px-3 py-1 rounded-full">
                 <GraduationCap className="w-3.5 h-3.5" />
-                <span>Section 1 &bull; Academic Wing</span>
+                <span>Academic Wing</span>
               </span>
               <h2 className="font-serif text-3xl font-extrabold text-[#0B1B3D] mt-2">
                 Teaching Staff
               </h2>
               <p className="text-sm text-slate-600 mt-1">
-                Distinguished faculty members leading MBA, HDCM, cooperative governance research, and
-                national training mandates.
+                Distinguished faculty members leading MBA, HDCM, cooperative
+                governance research, and national training mandates.
               </p>
             </div>
             <span className="text-xs font-bold text-slate-500 bg-white px-3 py-1.5 rounded-lg border border-slate-200">
@@ -280,7 +298,7 @@ export default function Faculty() {
           )}
 
           {/* Institutional Academic Ethos Banner */}
-          <div className="mt-14 bg-white rounded-3xl p-8 sm:p-10 border border-slate-200 shadow-soft">
+          {/* <div className="mt-14 bg-white rounded-3xl p-8 sm:p-10 border border-slate-200 shadow-soft">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-center">
               <div className="lg:col-span-2">
                 <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-amber-600 mb-3">
@@ -310,7 +328,7 @@ export default function Faculty() {
                 </Link>
               </div>
             </div>
-          </div>
+          </div> */}
         </div>
       </section>
 
@@ -321,14 +339,14 @@ export default function Faculty() {
             <div>
               <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-widest text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full">
                 <Briefcase className="w-3.5 h-3.5" />
-                <span>Section 2 &bull; Support &amp; Administration</span>
+                <span>Support &amp; Administration</span>
               </span>
               <h2 className="font-serif text-3xl font-extrabold text-[#0B1B3D] mt-2">
                 Non-Teaching Staff (Technical, Admin &amp; Library)
               </h2>
               <p className="text-sm text-slate-600 mt-1">
-                Technical, workshop, library, and office support staff sustaining day-to-day campus
-                operations and academic services.
+                Technical, workshop, library, and office support staff
+                sustaining day-to-day campus operations and academic services.
               </p>
             </div>
             <span className="text-xs font-bold text-slate-500 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
@@ -350,7 +368,10 @@ export default function Faculty() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
               {technicalStaff.map((member, idx) => (
-                <NonTeachingCard key={member.id || `tech-${idx}`} member={member} />
+                <NonTeachingCard
+                  key={member.id || `tech-${idx}`}
+                  member={member}
+                />
               ))}
             </div>
           </div>
@@ -369,7 +390,10 @@ export default function Faculty() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
               {adminLibraryStaff.map((member, idx) => (
-                <NonTeachingCard key={member.id || `adm-${idx}`} member={member} />
+                <NonTeachingCard
+                  key={member.id || `adm-${idx}`}
+                  member={member}
+                />
               ))}
             </div>
           </div>
