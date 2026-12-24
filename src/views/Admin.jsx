@@ -298,6 +298,7 @@ export default function Admin() {
     badge_role: "Post-Graduate & Executive Mentorship",
     badge_affiliation: "National Council for Cooperative Training (NCCT)",
     portfolio: [],
+    publications: "",
     research_publications: "",
     achievements: "",
   };
@@ -1270,6 +1271,23 @@ export default function Admin() {
       return "";
     };
 
+    const toTagTextarea = (val) => {
+      if (Array.isArray(val)) return val.join("\n");
+      if (typeof val === "string") {
+        return val
+          .split(/[\n,]+/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .join("\n");
+      }
+      return "";
+    };
+
+    const pubList =
+      Array.isArray(facultyMember.publications) && facultyMember.publications.length > 0
+        ? facultyMember.publications
+        : facultyMember.research_publications;
+
     setEditingFacultyId(facultyMember.id);
     setNewFacultyData({
       staff_type: facultyMember.staff_type || "teaching",
@@ -1283,9 +1301,9 @@ export default function Admin() {
       dob: facultyMember.dob || "",
       appointment_type: facultyMember.appointment_type || "Regular",
       mobile_no: facultyMember.mobile_no || facultyMember.phone || "",
-      qualifications: facultyMember.qualifications || "",
+      qualifications: toTagTextarea(facultyMember.qualifications),
       qualification_desc: facultyMember.qualification_desc || "",
-      expertise: facultyMember.expertise || "",
+      expertise: toTagTextarea(facultyMember.expertise || facultyMember.specializations),
       expertise_desc: facultyMember.expertise_desc || "",
       email: facultyMember.email || "micmbbs@gmail.com",
       phone: facultyMember.phone || "+91 674 2562826",
@@ -1305,7 +1323,8 @@ export default function Admin() {
             description: card?.description || "",
           }))
         : [],
-      research_publications: toTextarea(facultyMember.research_publications),
+      publications: toTextarea(pubList),
+      research_publications: toTextarea(pubList),
       achievements: toTextarea(facultyMember.achievements),
     });
     setFacultyImagePreview(facultyMember.image_url || "");
@@ -1355,6 +1374,17 @@ export default function Admin() {
         return [];
       };
 
+      const toTagList = (val) => {
+        if (Array.isArray(val))
+          return val.map((s) => String(s).trim()).filter(Boolean);
+        if (typeof val === "string")
+          return val
+            .split(/[\n,]+/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+        return [];
+      };
+
       const sanitizedPortfolio = (newFacultyData.portfolio || [])
         .slice(0, 4)
         .map((card) => ({
@@ -1363,10 +1393,19 @@ export default function Admin() {
         }))
         .filter((card) => card.title || card.description);
 
+      const publicationsList = toList(
+        newFacultyData.publications !== undefined
+          ? newFacultyData.publications
+          : newFacultyData.research_publications
+      );
+
       const payload = {
         ...newFacultyData,
+        qualifications: toTagList(newFacultyData.qualifications),
+        expertise: toTagList(newFacultyData.expertise),
         portfolio: sanitizedPortfolio,
-        research_publications: toList(newFacultyData.research_publications),
+        publications: publicationsList,
+        research_publications: publicationsList,
         achievements: toList(newFacultyData.achievements),
       };
 
@@ -2522,11 +2561,17 @@ export default function Admin() {
                               ) : (
                                 <div>
                                   <div className="font-semibold text-slate-700">
-                                    {f.qualifications || "-"}
+                                    {Array.isArray(f.qualifications)
+                                      ? f.qualifications.join(", ") || "-"
+                                      : f.qualifications || "-"}
                                   </div>
-                                  {f.expertise && (
+                                  {(Array.isArray(f.expertise)
+                                    ? f.expertise.length > 0
+                                    : Boolean(f.expertise)) && (
                                     <div className="text-[10px] text-slate-500 mt-0.5">
-                                      {f.expertise}
+                                      {Array.isArray(f.expertise)
+                                        ? f.expertise.join(", ")
+                                        : f.expertise}
                                     </div>
                                   )}
                                 </div>
@@ -5150,10 +5195,10 @@ export default function Admin() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block font-bold text-slate-700 mb-1">
-                        Qualifications *
+                        Qualifications (One per line or comma-separated) *
                       </label>
-                      <input
-                        type="text"
+                      <textarea
+                        rows={3}
                         required
                         value={newFacultyData.qualifications}
                         onChange={(e) =>
@@ -5162,16 +5207,32 @@ export default function Admin() {
                             qualifications: e.target.value,
                           })
                         }
-                        placeholder="e.g. Ph.D., MBA, M.Com"
-                        className="w-full p-2 border border-slate-300 rounded outline-none"
+                        placeholder={"Ph.D.\nMBA\nM.Com"}
+                        className="w-full p-2 border border-slate-300 rounded outline-none focus:ring-1 focus:ring-[#0288D1]"
                       />
+                      {String(newFacultyData.qualifications || "").trim() && (
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {String(newFacultyData.qualifications)
+                            .split(/[\n,]+/)
+                            .map((q) => q.trim())
+                            .filter(Boolean)
+                            .map((q, idx) => (
+                              <span
+                                key={idx}
+                                className="px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-[10px] font-bold text-[#0B1B3D]"
+                              >
+                                {q}
+                              </span>
+                            ))}
+                        </div>
+                      )}
                     </div>
                     <div>
                       <label className="block font-bold text-slate-700 mb-1">
-                        Areas of Specialization &amp; Expertise
+                        Areas of Specialization / Expertise (One per line or comma-separated)
                       </label>
-                      <input
-                        type="text"
+                      <textarea
+                        rows={3}
                         value={newFacultyData.expertise}
                         onChange={(e) =>
                           setNewFacultyData({
@@ -5179,9 +5240,25 @@ export default function Admin() {
                             expertise: e.target.value,
                           })
                         }
-                        placeholder="e.g. Cooperative Banking, Strategic Governance"
-                        className="w-full p-2 border border-slate-300 rounded outline-none"
+                        placeholder={"Cooperative Banking\nStrategic Governance\nPublic Policy"}
+                        className="w-full p-2 border border-slate-300 rounded outline-none focus:ring-1 focus:ring-[#0288D1]"
                       />
+                      {String(newFacultyData.expertise || "").trim() && (
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {String(newFacultyData.expertise)
+                            .split(/[\n,]+/)
+                            .map((s) => s.trim())
+                            .filter(Boolean)
+                            .map((s, idx) => (
+                              <span
+                                key={idx}
+                                className="px-2 py-0.5 rounded bg-sky-50 border border-sky-200 text-[10px] font-bold text-[#0288D1]"
+                              >
+                                {s}
+                              </span>
+                            ))}
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -5307,14 +5384,19 @@ export default function Admin() {
 
                   <div>
                     <label className="block font-bold text-slate-700 mb-1">
-                      Research &amp; Publications (One per line)
+                      Publications / Research Papers (One per line)
                     </label>
                     <textarea
                       rows={3}
-                      value={newFacultyData.research_publications}
+                      value={
+                        newFacultyData.publications !== undefined
+                          ? newFacultyData.publications
+                          : newFacultyData.research_publications
+                      }
                       onChange={(e) =>
                         setNewFacultyData({
                           ...newFacultyData,
+                          publications: e.target.value,
                           research_publications: e.target.value,
                         })
                       }

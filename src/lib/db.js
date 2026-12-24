@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { pool, query } from './pg.js';
+import { facultyData } from '../data/facultyData.js';
 import { nonTeachingData } from '../data/nonTeachingData.js';
 import { managementCommitteeData } from '../data/managementCommitteeData.js';
 
@@ -28,6 +29,29 @@ function normalizeStringArray(val) {
   return [];
 }
 
+function normalizeTagArray(val) {
+  if (Array.isArray(val)) return val.map((item) => String(item).trim()).filter(Boolean);
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) {
+          return parsed.map((item) => String(item).trim()).filter(Boolean);
+        }
+      } catch {
+        // fallback to delimiter splitting
+      }
+    }
+    return trimmed
+      .split(/[\n,]+/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
 function normalizePortfolio(val) {
   if (!Array.isArray(val)) return [];
   return val
@@ -53,12 +77,30 @@ function parseJsonField(val, fallback) {
 
 function formatFacultyRow(row) {
   if (!row) return null;
+  const qualifications = normalizeTagArray(parseJsonField(row.qualifications, row.qualifications));
+  const expertise = normalizeTagArray(parseJsonField(row.expertise, row.expertise));
+  const pubsPrimary = normalizeStringArray(parseJsonField(row.publications, []));
+  const pubsLegacy = normalizeStringArray(parseJsonField(row.research_publications, []));
+  const publications = pubsPrimary.length > 0 ? pubsPrimary : pubsLegacy;
+  const isLeader =
+    Boolean(row.is_leadership) ||
+    (row.designation &&
+      ['director', 'principal', 'dean'].some((kw) =>
+        String(row.designation).toLowerCase().includes(kw)
+      ));
+
   return {
     ...row,
     slug: row.slug || toSlug(row.name, row.id),
+    qualifications,
+    expertise,
+    specializations: expertise,
+    publications,
+    research_publications: publications,
+    is_leadership: isLeader,
+    isLeadership: isLeader,
     portfolio: parseJsonField(row.portfolio, []),
-    research_publications: parseJsonField(row.research_publications, []),
-    achievements: parseJsonField(row.achievements, []),
+    achievements: normalizeStringArray(parseJsonField(row.achievements, [])),
   };
 }
 
@@ -185,12 +227,14 @@ const CREATE_TABLES_SQL = `
     name TEXT NOT NULL,
     designation TEXT NOT NULL,
     department TEXT DEFAULT 'Management Studies',
-    qualifications TEXT,
-    expertise TEXT,
+    qualifications JSONB DEFAULT '[]'::jsonb,
+    expertise JSONB DEFAULT '[]'::jsonb,
+    publications JSONB DEFAULT '[]'::jsonb,
     email TEXT DEFAULT 'micmbbs@gmail.com',
     phone TEXT DEFAULT '+91 674 2562826',
     image_url TEXT,
     staff_type TEXT DEFAULT 'teaching',
+    is_leadership BOOLEAN DEFAULT FALSE,
     father_name TEXT DEFAULT '',
     dob TEXT DEFAULT '',
     appointment_type TEXT DEFAULT '',
@@ -210,6 +254,8 @@ const CREATE_TABLES_SQL = `
   );
 
   ALTER TABLE faculty ADD COLUMN IF NOT EXISTS staff_type TEXT DEFAULT 'teaching';
+  ALTER TABLE faculty ADD COLUMN IF NOT EXISTS is_leadership BOOLEAN DEFAULT FALSE;
+  ALTER TABLE faculty ADD COLUMN IF NOT EXISTS publications JSONB DEFAULT '[]'::jsonb;
   ALTER TABLE faculty ADD COLUMN IF NOT EXISTS father_name TEXT DEFAULT '';
   ALTER TABLE faculty ADD COLUMN IF NOT EXISTS dob TEXT DEFAULT '';
   ALTER TABLE faculty ADD COLUMN IF NOT EXISTS appointment_type TEXT DEFAULT '';
@@ -223,6 +269,54 @@ const CREATE_TABLES_SQL = `
   ALTER TABLE faculty ADD COLUMN IF NOT EXISTS portfolio JSONB DEFAULT '[]'::jsonb;
   ALTER TABLE faculty ADD COLUMN IF NOT EXISTS research_publications JSONB DEFAULT '[]'::jsonb;
   ALTER TABLE faculty ADD COLUMN IF NOT EXISTS achievements JSONB DEFAULT '[]'::jsonb;
+
+  DO $$
+  BEGIN
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_name = 'faculty' AND column_name = 'qualifications' AND data_type <> 'jsonb'
+    ) THEN
+      ALTER TABLE faculty
+      ALTER COLUMN qualifications TYPE JSONB
+      USING (
+        CASE
+          WHEN qualifications IS NULL OR btrim(qualifications) = '' THEN '[]'::jsonb
+          WHEN btrim(qualifications) LIKE '[%' THEN qualifications::jsonb
+          ELSE to_jsonb(ARRAY(SELECT btrim(x) FROM unnest(regexp_split_to_array(qualifications, '[,\n]+')) AS x WHERE btrim(x) <> ''))
+        END
+      );
+      ALTER TABLE faculty ALTER COLUMN qualifications SET DEFAULT '[]'::jsonb;
+    END IF;
+  EXCEPTION WHEN OTHERS THEN
+    NULL;
+  END $$;
+
+  DO $$
+  BEGIN
+    IF EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_name = 'faculty' AND column_name = 'expertise' AND data_type <> 'jsonb'
+    ) THEN
+      ALTER TABLE faculty
+      ALTER COLUMN expertise TYPE JSONB
+      USING (
+        CASE
+          WHEN expertise IS NULL OR btrim(expertise) = '' THEN '[]'::jsonb
+          WHEN btrim(expertise) LIKE '[%' THEN expertise::jsonb
+          ELSE to_jsonb(ARRAY(SELECT btrim(x) FROM unnest(regexp_split_to_array(expertise, '[,\n]+')) AS x WHERE btrim(x) <> ''))
+        END
+      );
+      ALTER TABLE faculty ALTER COLUMN expertise SET DEFAULT '[]'::jsonb;
+    END IF;
+  EXCEPTION WHEN OTHERS THEN
+    NULL;
+  END $$;
+
+  UPDATE faculty
+  SET publications = research_publications
+  WHERE (publications IS NULL OR publications = '[]'::jsonb)
+    AND research_publications IS NOT NULL
+    AND research_publications <> '[]'::jsonb;
 
   CREATE TABLE IF NOT EXISTS banners (
     id SERIAL PRIMARY KEY,
@@ -462,6 +556,41 @@ export async function initDatabase() {
         );
       }
 
+      const { rows: teachRows } = await pool.query(
+        "SELECT COUNT(*)::int AS cnt FROM faculty WHERE COALESCE(staff_type, 'teaching') <> 'non_teaching'"
+      );
+      if (teachRows[0].cnt === 0) {
+        const now = new Date().toISOString();
+        for (const prof of facultyData) {
+          await pool.query(
+            `INSERT INTO faculty (
+              slug, name, designation, department,
+              qualifications, expertise, publications, research_publications,
+              email, phone, image_url, staff_type, is_leadership, order_seq, created_at
+            ) VALUES (
+              $1, $2, $3, $4,
+              $5::jsonb, $6::jsonb, $7::jsonb, $7::jsonb,
+              $8, $9, $10, 'teaching', $11, $12, $13
+            )`,
+            [
+              prof.slug || toSlug(prof.name),
+              prof.name,
+              prof.designation,
+              prof.department || 'Management Studies',
+              JSON.stringify(normalizeTagArray(prof.qualifications)),
+              JSON.stringify(normalizeTagArray(prof.expertise)),
+              JSON.stringify(normalizeStringArray(prof.publications ?? prof.research_publications)),
+              prof.email || 'micmbbs@gmail.com',
+              prof.phone || '+91 674 2562826',
+              prof.image_url || null,
+              Boolean(prof.isLeadership || prof.is_leadership),
+              prof.order_seq ?? 9,
+              now,
+            ]
+          );
+        }
+      }
+
       const { rows: ntRows } = await pool.query(
         "SELECT COUNT(*)::int AS cnt FROM faculty WHERE staff_type = 'non_teaching'"
       );
@@ -471,9 +600,10 @@ export async function initDatabase() {
           await pool.query(
             `INSERT INTO faculty (
               slug, name, designation, department, staff_type,
+              qualifications, expertise, publications, research_publications,
               father_name, dob, appointment_type, mobile_no,
               phone, image_url, order_seq, created_at
-            ) VALUES ($1, $2, $3, $4, 'non_teaching', $5, $6, $7, $8, $8, $9, $10, $11)`,
+            ) VALUES ($1, $2, $3, $4, 'non_teaching', '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, $5, $6, $7, $8, $8, $9, $10, $11)`,
             [
               toSlug(emp.name),
               emp.name,
@@ -790,35 +920,46 @@ export const db = {
     await initDatabase();
     const createdAt = new Date().toISOString();
     const autoSlug = fac.slug || toSlug(fac.name);
+    const qualificationsJson = JSON.stringify(normalizeTagArray(fac.qualifications));
+    const expertiseJson = JSON.stringify(normalizeTagArray(fac.expertise ?? fac.specializations));
+    const publicationsList = normalizeStringArray(fac.publications ?? fac.research_publications);
+    const publicationsJson = JSON.stringify(publicationsList);
     const portfolioJson = JSON.stringify(normalizePortfolio(fac.portfolio));
-    const researchJson = JSON.stringify(normalizeStringArray(fac.research_publications));
     const achievementsJson = JSON.stringify(normalizeStringArray(fac.achievements));
+    const isLeadership =
+      fac.is_leadership !== undefined || fac.isLeadership !== undefined
+        ? Boolean(fac.is_leadership ?? fac.isLeadership)
+        : ['director', 'principal', 'dean'].some((kw) =>
+            String(fac.designation || '').toLowerCase().includes(kw)
+          );
 
     const { rows } = await query(
       `INSERT INTO faculty (
-        slug, name, designation, department, qualifications, expertise,
-        email, phone, image_url, staff_type, father_name, dob, appointment_type, mobile_no,
+        slug, name, designation, department, qualifications, expertise, publications,
+        email, phone, image_url, staff_type, is_leadership, father_name, dob, appointment_type, mobile_no,
         bio_overview, badge_role, badge_affiliation,
         office_location, qualification_desc, expertise_desc,
         portfolio, research_publications, achievements, order_seq, created_at
       ) VALUES (
-        $1, $2, $3, $4, $5, $6,
-        $7, $8, $9, $10, $11, $12, $13, $14,
-        $15, $16, $17,
-        $18, $19, $20,
-        $21::jsonb, $22::jsonb, $23::jsonb, $24, $25
+        $1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb,
+        $8, $9, $10, $11, $12, $13, $14, $15, $16,
+        $17, $18, $19,
+        $20, $21, $22,
+        $23::jsonb, $24::jsonb, $25::jsonb, $26, $27
       ) RETURNING *`,
       [
         autoSlug || null,
         fac.name,
         fac.designation,
         fac.department || 'Management Studies',
-        fac.qualifications || null,
-        fac.expertise || null,
+        qualificationsJson,
+        expertiseJson,
+        publicationsJson,
         fac.email || 'micmbbs@gmail.com',
         fac.phone || fac.mobile_no || '+91 674 2562826',
         fac.image_url || null,
         fac.staff_type || 'teaching',
+        isLeadership,
         fac.father_name || '',
         fac.dob || '',
         fac.appointment_type || '',
@@ -830,7 +971,7 @@ export const db = {
         fac.qualification_desc || '',
         fac.expertise_desc || '',
         portfolioJson,
-        researchJson,
+        publicationsJson,
         achievementsJson,
         fac.order_seq !== undefined ? Number(fac.order_seq) : 9,
         createdAt,
@@ -860,18 +1001,32 @@ export const db = {
       facUpdates.slug ||
       (facUpdates.name ? toSlug(facUpdates.name, numId) : current.slug || toSlug(name, numId));
 
+    const qualifications =
+      facUpdates.qualifications !== undefined
+        ? normalizeTagArray(facUpdates.qualifications)
+        : current.qualifications;
+    const expertise =
+      facUpdates.expertise !== undefined || facUpdates.specializations !== undefined
+        ? normalizeTagArray(facUpdates.expertise ?? facUpdates.specializations)
+        : current.expertise;
+    const publications =
+      facUpdates.publications !== undefined || facUpdates.research_publications !== undefined
+        ? normalizeStringArray(facUpdates.publications ?? facUpdates.research_publications)
+        : current.publications;
     const portfolio =
       facUpdates.portfolio !== undefined
         ? normalizePortfolio(facUpdates.portfolio)
         : current.portfolio;
-    const research =
-      facUpdates.research_publications !== undefined
-        ? normalizeStringArray(facUpdates.research_publications)
-        : current.research_publications;
     const achievements =
       facUpdates.achievements !== undefined
         ? normalizeStringArray(facUpdates.achievements)
         : current.achievements;
+    const isLeadership =
+      facUpdates.is_leadership !== undefined || facUpdates.isLeadership !== undefined
+        ? Boolean(facUpdates.is_leadership ?? facUpdates.isLeadership)
+        : current.is_leadership;
+
+    const publicationsJson = JSON.stringify(publications);
 
     const { rows } = await query(
       `UPDATE faculty SET
@@ -879,40 +1034,44 @@ export const db = {
         name = $2,
         designation = $3,
         department = $4,
-        qualifications = $5,
-        expertise = $6,
-        email = $7,
-        phone = $8,
-        image_url = $9,
-        staff_type = $10,
-        father_name = $11,
-        dob = $12,
-        appointment_type = $13,
-        mobile_no = $14,
-        bio_overview = $15,
-        badge_role = $16,
-        badge_affiliation = $17,
-        office_location = $18,
-        qualification_desc = $19,
-        expertise_desc = $20,
-        portfolio = $21::jsonb,
-        research_publications = $22::jsonb,
-        achievements = $23::jsonb,
-        order_seq = $24,
-        updated_at = $25
-      WHERE id = $26
+        qualifications = $5::jsonb,
+        expertise = $6::jsonb,
+        publications = $7::jsonb,
+        email = $8,
+        phone = $9,
+        image_url = $10,
+        staff_type = $11,
+        is_leadership = $12,
+        father_name = $13,
+        dob = $14,
+        appointment_type = $15,
+        mobile_no = $16,
+        bio_overview = $17,
+        badge_role = $18,
+        badge_affiliation = $19,
+        office_location = $20,
+        qualification_desc = $21,
+        expertise_desc = $22,
+        portfolio = $23::jsonb,
+        research_publications = $24::jsonb,
+        achievements = $25::jsonb,
+        order_seq = $26,
+        updated_at = $27
+      WHERE id = $28
       RETURNING *`,
       [
         slug,
         name,
         facUpdates.designation !== undefined ? facUpdates.designation : current.designation,
         facUpdates.department !== undefined ? facUpdates.department : current.department,
-        facUpdates.qualifications !== undefined ? facUpdates.qualifications : current.qualifications,
-        facUpdates.expertise !== undefined ? facUpdates.expertise : current.expertise,
+        JSON.stringify(qualifications),
+        JSON.stringify(expertise),
+        publicationsJson,
         facUpdates.email !== undefined ? facUpdates.email : current.email,
         facUpdates.phone !== undefined ? facUpdates.phone : current.phone,
         facUpdates.image_url !== undefined ? facUpdates.image_url : current.image_url,
         facUpdates.staff_type !== undefined ? facUpdates.staff_type : current.staff_type || 'teaching',
+        isLeadership,
         facUpdates.father_name !== undefined ? facUpdates.father_name : current.father_name || '',
         facUpdates.dob !== undefined ? facUpdates.dob : current.dob || '',
         facUpdates.appointment_type !== undefined ? facUpdates.appointment_type : current.appointment_type || '',
@@ -928,7 +1087,7 @@ export const db = {
         facUpdates.qualification_desc !== undefined ? facUpdates.qualification_desc : current.qualification_desc,
         facUpdates.expertise_desc !== undefined ? facUpdates.expertise_desc : current.expertise_desc,
         JSON.stringify(portfolio),
-        JSON.stringify(research),
+        publicationsJson,
         JSON.stringify(achievements),
         facUpdates.order_seq !== undefined ? Number(facUpdates.order_seq) : current.order_seq,
         new Date().toISOString(),

@@ -38,8 +38,17 @@ export async function PUT(request, { params }) {
     if (body.qualification_desc !== undefined) updates.qualification_desc = body.qualification_desc;
     if (body.expertise_desc !== undefined) updates.expertise_desc = body.expertise_desc;
     if (body.portfolio !== undefined) updates.portfolio = body.portfolio;
-    if (body.research_publications !== undefined) {
-      updates.research_publications = body.research_publications;
+    if (body.qualifications !== undefined) updates.qualifications = body.qualifications;
+    if (body.expertise !== undefined || body.specializations !== undefined) {
+      updates.expertise = body.expertise ?? body.specializations;
+    }
+    if (body.publications !== undefined || body.research_publications !== undefined) {
+      const pubs = body.publications ?? body.research_publications;
+      updates.publications = pubs;
+      updates.research_publications = pubs;
+    }
+    if (body.is_leadership !== undefined || body.isLeadership !== undefined) {
+      updates.is_leadership = body.is_leadership ?? body.isLeadership;
     }
     if (body.achievements !== undefined) {
       updates.achievements = body.achievements;

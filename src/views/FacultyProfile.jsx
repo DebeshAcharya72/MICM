@@ -117,7 +117,7 @@ export default function FacultyProfile({ facultyId: propFacultyId }) {
     );
   }
 
-  const isLeadership = member.isLeadership || (member.designation && (
+  const isLeadership = member.isLeadership || member.is_leadership || (member.designation && (
     member.designation.toLowerCase().includes('director') || 
     member.designation.toLowerCase().includes('principal') ||
     member.designation.toLowerCase().includes('dean')
@@ -129,7 +129,23 @@ export default function FacultyProfile({ facultyId: propFacultyId }) {
     return [];
   };
 
-  const researchList = parseListField(member.research_publications);
+  const parseTagField = (val, fallback = []) => {
+    if (Array.isArray(val)) {
+      const cleaned = val.map((item) => String(item).trim()).filter(Boolean);
+      return cleaned.length > 0 ? cleaned : fallback;
+    }
+    if (typeof val === 'string' && val.trim()) {
+      const cleaned = val.split(/[\n,]+/).map((item) => item.trim()).filter(Boolean);
+      return cleaned.length > 0 ? cleaned : fallback;
+    }
+    return fallback;
+  };
+
+  const qualificationsList = parseTagField(member.qualifications, ['Ph.D.', 'Master of Business Administration']);
+  const expertiseList = parseTagField(member.expertise || member.specializations, ['Cooperative Management', 'Strategic Governance', 'Public Policy']);
+  const publicationsFromPubs = parseListField(member.publications);
+  const publicationsFromLegacy = parseListField(member.research_publications);
+  const researchList = publicationsFromPubs.length > 0 ? publicationsFromPubs : publicationsFromLegacy;
   const achievementsList = parseListField(member.achievements);
   const bioText = (member.bio_overview || member.bio || '').trim();
   const badgeRole = member.badge_role || 'Post-Graduate & Executive Mentorship';
@@ -344,10 +360,18 @@ export default function FacultyProfile({ facultyId: propFacultyId }) {
                   Academic Background
                 </h3>
                 <div className="mt-3 p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                  <p className="text-sm font-bold text-slate-800">
-                    {member.qualifications || 'Ph.D., Master of Business Administration'}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                  <div className="flex flex-wrap gap-2">
+                    {qualificationsList.map((qual, idx) => (
+                      <span
+                        key={idx}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-[#0B1B3D] border border-amber-200/80 text-xs font-bold"
+                      >
+                        <GraduationCap className="w-3.5 h-3.5 text-amber-600" />
+                        <span>{qual}</span>
+                      </span>
+                    ))}
+                  </div>
+                  <p className="text-xs text-slate-500 mt-2.5 leading-relaxed">
                     {qualificationDesc}
                   </p>
                 </div>
@@ -363,10 +387,18 @@ export default function FacultyProfile({ facultyId: propFacultyId }) {
                   Areas of Specialization
                 </h3>
                 <div className="mt-3 p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                  <p className="text-sm font-bold text-slate-800">
-                    {member.expertise || 'Cooperative Management, Strategic Governance, Public Policy'}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                  <div className="flex flex-wrap gap-2">
+                    {expertiseList.map((spec, idx) => (
+                      <span
+                        key={idx}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 text-[#0288D1] border border-sky-200/80 text-xs font-bold"
+                      >
+                        <Sparkles className="w-3 h-3 text-[#0288D1]" />
+                        <span>{spec}</span>
+                      </span>
+                    ))}
+                  </div>
+                  <p className="text-xs text-slate-500 mt-2.5 leading-relaxed">
                     {expertiseDesc}
                   </p>
                 </div>

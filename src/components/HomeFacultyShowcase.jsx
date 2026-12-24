@@ -139,11 +139,24 @@ export default function HomeFacultyShowcase() {
                     </p>
                   </div>
 
-                  {member.qualifications && (
+                  {(Array.isArray(member.qualifications)
+                    ? member.qualifications.length > 0
+                    : Boolean(member.qualifications)) && (
                     <div className="pt-3 border-t border-slate-200/80 mt-2">
-                      <p className="text-[11px] text-slate-500 flex items-center justify-center gap-1 font-mono truncate" title={member.qualifications}>
+                      <p
+                        className="text-[11px] text-slate-500 flex items-center justify-center gap-1 font-mono truncate"
+                        title={
+                          Array.isArray(member.qualifications)
+                            ? member.qualifications.join(', ')
+                            : member.qualifications
+                        }
+                      >
                         <BookOpen className="w-3 h-3 text-amber-600 shrink-0" />
-                        <span className="truncate">{member.qualifications}</span>
+                        <span className="truncate">
+                          {Array.isArray(member.qualifications)
+                            ? member.qualifications.join(', ')
+                            : member.qualifications}
+                        </span>
                       </p>
                     </div>
                   )}

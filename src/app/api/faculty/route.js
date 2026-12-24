@@ -34,8 +34,12 @@ export async function POST(request) {
       qualification_desc: body.qualification_desc ?? "",
       expertise_desc: body.expertise_desc ?? "",
       portfolio: Array.isArray(body.portfolio) ? body.portfolio : [],
-      research_publications: body.research_publications ?? [],
+      qualifications: body.qualifications ?? [],
+      expertise: body.expertise ?? body.specializations ?? [],
+      publications: body.publications ?? body.research_publications ?? [],
+      research_publications: body.research_publications ?? body.publications ?? [],
       achievements: body.achievements ?? [],
+      is_leadership: body.is_leadership ?? body.isLeadership,
     });
     return NextResponse.json({
       id: member.id,
